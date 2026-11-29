@@ -58,6 +58,15 @@ button, input, select { font: inherit; color: inherit; }
 .btn { font-weight: 700; border: 1.5px solid var(--ink); background: var(--bg); border-radius: 4px; padding: 7px 16px; cursor: pointer; font-weight: 500; white-space: nowrap; }
 .btn.primary { background: var(--ink); color: var(--bg); }
 .btn:disabled { opacity: .35; cursor: default; }
+/* 「作る」ボタンが、準備中・作成中（くるくる回るマーク）→「✓ できました」（みどり）→「作る」と変わる */
+#make { min-width: 7.4em; display: inline-flex; align-items: center; justify-content: center; gap: .4em; transition: background-color .2s, border-color .2s; }
+#make .spin { display: none; width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: mk-spin .8s linear infinite; }
+#make.loading .spin, #make.busy .spin { display: inline-block; }
+#make.loading:disabled { opacity: .55; }
+#make.done { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #make .spin { animation-duration: 2.4s; } }
+#save.ready { background: var(--ink); color: var(--bg); }
 .btn.sm { padding: 3px 10px; font-size: .8rem; border-color: var(--rule); }
 /* マウスを重ねたときの色は、マウスで操作するときだけ（タッチでは、さわったあとに色が残らないように） */
 @media (hover: hover) { .btn.sm:hover { border-color: var(--ink); } }
@@ -254,8 +263,8 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 <div class="bar">
   <div class="bar-in">
     <h1>プリント作成</h1>
-    <span class="status" id="status" role="status">準備しています…</span>
-    <button class="btn primary" id="make" type="button" disabled>作る</button>
+    <span class="status" id="status" role="status"></span>
+    <button class="btn primary" id="make" type="button" disabled aria-live="polite"><span class="spin" aria-hidden="true"></span><span class="lbl">準備中</span></button>
     <button class="btn" id="save" type="button" disabled hidden>ダウンロード</button>
   </div>
 </div>
@@ -632,9 +641,24 @@ let py = null, lastPdf = null, lastName = "", downloads = null, gothicLoaded = f
 const inClaude = !!(window.claude && window.claude.use);
 const FONTS = ["KleeOne-SemiBold.ttf", "KaTeX_Main-Regular.ttf", "KaTeX_Math-Italic.ttf", "KaTeX_Size4-Regular.ttf", "KaTeX_AMS-Regular.ttf", "NotoSansJP-Bold-mark.ttf"];
 const setStatus = (text, err = false) => { const s = $("status"); s.textContent = text; s.classList.toggle("err", err); };
+// 「作る」ボタンの表示：loading（準備中）・busy（作成中）・done（できました）・idle（作る）
+let makeTimer = null;
+function setMake(state) {
+  const b = $("make");
+  clearTimeout(makeTimer);
+  b.classList.remove("loading", "busy", "done");
+  if (state !== "idle") b.classList.add(state);
+  b.querySelector(".lbl").textContent = { loading: "準備中", busy: "作成中", done: "✓ できました", idle: "作る" }[state];
+  const sv = $("save");
+  if (state === "busy") { sv.disabled = true; sv.classList.remove("ready"); }
+  if (state === "done") {
+    if (!sv.hidden) { sv.disabled = false; sv.classList.add("ready"); }
+    makeTimer = setTimeout(() => setMake("idle"), 2000);
+  }
+}
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "205cf8dd4e";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "99f18e8f61";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -684,6 +708,7 @@ def make(cfg):
                      answers_last=c["answers_last"], sections=c["sections"], guide=c.get("guide", False))
 `);
     $("make").disabled = false;
+    setMake("idle");
     try { sessionStorage.removeItem("mp-reload"); } catch {}
     setStatus("");
     run(true);
@@ -697,6 +722,7 @@ def make(cfg):
       location.replace(location.pathname + "?v=" + Date.now());
       return;
     }
+    setMake("idle");
     setStatus("起動できませんでした。ページを再読み込みしてください。（" + String(e.message || e).trim().split("\n").pop().slice(0, 120) + "）", true);
   }
 }
@@ -706,7 +732,8 @@ let busy = false, again = false, againFresh = false, curSeed = null, timer = nul
 function schedule() {
   if (!py) return;
   $("pages").classList.add("stale");
-  setStatus("更新中…");
+  setStatus("");
+  setMake("busy");
   clearTimeout(timer);
   timer = setTimeout(() => run(false), 250);
 }
@@ -723,7 +750,7 @@ async function run(fresh) {
 }
 
 async function make(fresh = true) {
-  const done = () => $("pages").classList.remove("stale");
+  const done = () => { $("pages").classList.remove("stale"); if ($("make").classList.contains("busy")) setMake("idle"); };
   const list = [...dates].sort();
   const per_day = list.map((k) => (list.length > 1 && perDay[k] ? { units: [...perDay[k].units], count: perDay[k].count } : null));
   const empty = list.find((k, i) => per_day[i] && !per_day[i].units.length);
@@ -747,7 +774,8 @@ async function make(fresh = true) {
     shuffle: false, ordered: $("ordered").checked, sections, terms: $("terms").checked ? termsN : 0, guide: $("guide").checked, title, spacing: "normal", output, answers_last: $("order").value === "last" };
   // 呼び出しコード（種が 65535 より大きい前の番号のときは作れないので、前と同じ6けたの番号を書く）
   cfg.code = seed <= 65535 ? encodeCode({ ...cfg, common: [...common] }) : "";
-  setStatus(list.length > 1 ? `${list.length} 日分を作成中…` : "作成中…");
+  setStatus("");
+  setMake("busy");
   await new Promise((r) => setTimeout(r, 30));
   if (cfg.guide && !gothicLoaded) {  // 説明の重要語句に使うゴシック体は、説明を入れるときだけ読み込む
     try {
@@ -764,9 +792,10 @@ async function make(fresh = true) {
     lastName = `${title}${suffix}${span}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
     await render(lastPdf, fresh);
     if (again) return;  // さらに新しい変更がある
-    setStatus("できました");
+    setStatus("");
     $("pinfo").textContent += cfg.code ? `　No.${cfg.code}（この番号で同じプリントを呼び出せます）` : `　No.${String(seed).padStart(6, "0")}（同じ番号で同じ問題を作れます）`;
     if (!inClaude || downloads) { $("save").hidden = false; $("save").disabled = false; }
+    setMake("done");
   } catch (e) {
     console.error(e);
     setStatus("作成できませんでした: " + String(e.message || e).split("\n").slice(-2).join(" "), true);
@@ -822,7 +851,7 @@ $("save").addEventListener("click", async () => {
 if (inClaude) {
   (async () => {
     try { downloads = await window.claude.use("downloads"); } catch { downloads = null; }
-    if (downloads && lastPdf) { $("save").hidden = false; $("save").disabled = false; }
+    if (downloads && lastPdf) { $("save").hidden = false; $("save").disabled = false; $("save").classList.add("ready"); }
   })();
 }
 
