@@ -652,13 +652,14 @@ function setMake(state) {
   const sv = $("save");
   if (state === "busy") { sv.disabled = true; sv.classList.remove("ready"); }
   if (state === "done") {
+    b.dataset.made = String((+b.dataset.made || 0) + 1);  // できた回数（動作の確かめ用）
     if (!sv.hidden) { sv.disabled = false; sv.classList.add("ready"); }
     makeTimer = setTimeout(() => setMake("idle"), 2000);
   }
 }
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "99f18e8f61";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "312f6e28ab";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
