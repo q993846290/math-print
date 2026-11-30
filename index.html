@@ -238,8 +238,12 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 /* 月の境目の線（階段の形）。t：上の横線、l：たての線、b：下の横線 */
 .cal .mcell { height: 26px; padding: 5px 0 0 6px; text-align: left; font-weight: 900; font-size: .9rem; line-height: 1.2; white-space: nowrap; overflow: visible; }
 .cal .mcell.t { border-top: 1.5px solid var(--faint); }
-.cal .mcell.l { border-left: 1.5px solid var(--faint); border-top-left-radius: 10px; }  /* 曲がり角は丸く */
-.cal .dcell.r { border-right: 1.5px solid var(--faint); border-bottom-right-radius: 10px; }
+/* 縦線は月の名前の欄と1日の欄の左の線を同じ列に引いて、つなぎ目が出ないようにする。曲がり角は丸く */
+.cal .mcell.l { border-left: 1.5px solid var(--faint); border-top-left-radius: 10px; }
+.cal .dcell.l { border-left: 1.5px solid var(--faint); position: relative; }
+/* 下の曲がり角：角の外側を背景色でかくし、その上に丸い線を描く（内側は透明なので、選んだ日の黒い四角はかくれない） */
+.cal .dcell.l::before { content: ""; position: absolute; left: -10px; bottom: 0; width: 10px; height: 10px; pointer-events: none;
+  background: radial-gradient(10px circle at 0 0, transparent 8.2px, var(--faint) 8.7px, var(--faint) 9.6px, var(--bg) 10.1px); }
 .cal .dcell.b { border-bottom: 1.5px solid var(--faint); }
 .cal button.past, .cal button.past.sun, .cal button.past.sat { color: var(--rule); cursor: default; background: none; border-color: transparent; }
 .cal-wrap { position: relative; }
@@ -423,7 +427,7 @@ function buildCal() {
     }
     for (let i = 0; i < 7; i++, d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
       const date = d, k = iso(date);
-      const cell = el("div", { className: "dcell" + (one > 0 && i < one ? " b" : "") + (one > 0 && i === one - 1 ? " r" : "") });
+      const cell = el("div", { className: "dcell" + (one > 0 && i < one ? " b" : "") + (one > 0 && i === one ? " l" : "") });
       const b = el("button", { type: "button", textContent: date.getDate() });
       b.dataset.k = k;
       b.dataset.ym = `${date.getFullYear()}-${date.getMonth()}`;
@@ -729,7 +733,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "1b01929ffa";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "5a8685092d";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
