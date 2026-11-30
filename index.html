@@ -170,6 +170,17 @@ input[type="text"], input[type="number"], select { width: 100%; border: 1.5px so
   background: #9a9a9a; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .clr-x:hover { background: #6e6e6e; }
 .clr-x[hidden] { display: none; }
+/* 課題名の候補（そのブラウザの中だけに保存する） */
+.lab-row { display: flex; align-items: center; }
+.lab-row .lk { margin-left: auto; font-size: .78rem; font-weight: 700; color: var(--sub); background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lab-row .lk[hidden] { display: none; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.presets:empty { display: none; }
+.presets button { font-size: .88rem; font-weight: 700; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--bg); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.presets button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.presets button.add { border-style: dashed; color: var(--sub); }
+.presets.editing button:not(.add)::after { content: " ×"; color: var(--red); font-weight: 900; }
+.presets.editing button.on::after { color: var(--bg); }
 input[type="text"]:focus, input[type="number"]:focus, select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--ring); }
 input::placeholder { color: var(--faint); font-weight: 500; }
 select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
@@ -315,7 +326,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
       <h2 id="h-set">設定</h2>
       <div class="setbox">
       <div class="grid">
-        <div class="field wide"><label for="title">課題名</label><div class="clr"><input id="title" type="text" maxlength="40" value="計算プリント" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div></div>
+        <div class="field wide"><div class="lab-row"><label for="title">課題名</label><button type="button" class="lk" id="presetEdit" hidden>候補を編集</button></div><div class="clr"><input id="title" type="text" maxlength="40" value="計算プリント" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div><div class="presets" id="presets"></div></div>
         <div class="field"><label for="count">1日の問題数</label><select id="count"></select></div>
         <div class="field"><label for="output">出力</label>
           <select id="output"><option value="both" selected>問題と解答</option><option value="problems">問題のみ</option><option value="answers">解答のみ</option></select></div>
@@ -580,7 +591,36 @@ $("titleClear").addEventListener("click", () => {
   const t = $("title"); t.value = ""; titleX(); t.focus();
   t.dispatchEvent(new Event("input", { bubbles: true }));
 });
-titleX();
+titleX();  // 最初の表示
+// 課題名の候補：押すとその名前が入る。「＋ 追加」で、いまの課題名を候補に足す。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
+let titlePresets = store.get("titlePresets", []);
+let presetEditing = false;
+function renderPresets() {
+  const box = $("presets"), cur = $("title").value.trim();
+  if (!titlePresets.length) presetEditing = false;
+  box.classList.toggle("editing", presetEditing);
+  const kids = titlePresets.map((v, i) => {
+    const b = el("button", { type: "button", className: v === cur ? "on" : "", textContent: v });
+    b.setAttribute("aria-label", presetEditing ? `候補「${v}」を消す` : `課題名を「${v}」にする`);
+    b.addEventListener("click", () => {
+      if (presetEditing) { titlePresets.splice(i, 1); store.set("titlePresets", titlePresets); renderPresets(); return; }
+      const t = $("title"); t.value = v; t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return b;
+  });
+  if (!presetEditing && cur && !titlePresets.includes(cur)) {
+    const add = el("button", { type: "button", className: "add", textContent: titlePresets.length ? "＋ 追加" : "＋ いまの課題名を候補に追加" });
+    add.addEventListener("click", () => { titlePresets.push(cur); store.set("titlePresets", titlePresets); renderPresets(); });
+    kids.push(add);
+  }
+  box.replaceChildren(...kids);
+  const ed = $("presetEdit");
+  ed.hidden = !titlePresets.length;
+  ed.textContent = presetEditing ? "完了" : "候補を編集";
+}
+$("presetEdit").addEventListener("click", () => { presetEditing = !presetEditing; renderPresets(); });
+$("title").addEventListener("input", renderPresets);
+renderPresets();
 
 renderDates();
 
@@ -701,7 +741,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "ca955d0947";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "0cd05a6787";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
