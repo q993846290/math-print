@@ -593,7 +593,7 @@ $("titleClear").addEventListener("click", () => {
 });
 titleX();  // 最初の表示
 // 課題名の候補：押すとその名前が入る。「＋ 追加」で、いまの課題名を候補に足す。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
-let titlePresets = store.get("titlePresets", []);
+let titlePresets = store.get("titlePresets", ["天晴くん 宿題", "陽翔くん 宿題", "航基くん 宿題"]);  // はじめから入れておく候補（消すこともできる）
 let presetEditing = false;
 function renderPresets() {
   const box = $("presets"), cur = $("title").value.trim();
@@ -741,7 +741,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "0cd05a6787";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "0ce82c5704";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
