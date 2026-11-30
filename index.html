@@ -163,6 +163,13 @@ legend .link { font-size: .72rem; letter-spacing: 0; }
 .field label { font-size: .78rem; font-weight: 700; color: var(--sub); }
 input[type="text"], input[type="number"], select { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--bg); font-weight: 700; transition: border-color .15s, box-shadow .15s; }
 @media (hover: hover) { input[type="text"]:hover, input[type="number"]:hover, select:hover { border-color: var(--sub); } }
+/* 課題名の × ボタン（字があるときだけ出す） */
+.clr { position: relative; }
+.clr input { padding-right: 42px; }
+.clr-x { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  background: #9a9a9a; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.clr-x:hover { background: #6e6e6e; }
+.clr-x[hidden] { display: none; }
 input[type="text"]:focus, input[type="number"]:focus, select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--ring); }
 input::placeholder { color: var(--faint); font-weight: 500; }
 select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
@@ -308,8 +315,8 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
       <h2 id="h-set">設定</h2>
       <div class="setbox">
       <div class="grid">
-        <div class="field wide"><label for="title">課題名</label><input id="title" type="text" maxlength="40" value="計算プリント"></div>
-        <div class="field"><label for="count">1日の問題数</label><input id="count" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="100" value="12"></div>
+        <div class="field wide"><label for="title">課題名</label><div class="clr"><input id="title" type="text" maxlength="40" value="計算プリント" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div></div>
+        <div class="field"><label for="count">1日の問題数</label><select id="count"></select></div>
         <div class="field"><label for="output">出力</label>
           <select id="output"><option value="both" selected>問題と解答</option><option value="problems">問題のみ</option><option value="answers">解答のみ</option></select></div>
         <div class="field"><label for="order">解答の位置</label>
@@ -537,10 +544,22 @@ function renderChosen() {
 }
 
 // ---------- 設定 ----------
+// 1日の問題数は、タッチすると出る一覧（iPhone では回して選ぶ画面）から選ぶ
+function setCountOptions() {
+  const sel = $("count");
+  sel.replaceChildren(...Array.from({ length: 100 }, (_, i) => el("option", { value: String(i + 1), textContent: `${i + 1}問` })));
+  sel.value = "12";
+}
+setCountOptions();
+function setCount(v) {
+  const sel = $("count"), n = String(parseInt(v, 10) || 12);
+  if (![...sel.options].some((o) => o.value === n)) sel.append(el("option", { value: n, textContent: `${n}問` }));
+  sel.value = n;
+}
 const FIELDS = ["title", "count", "output", "order", "termsN"];
 const CHECKS = ["sections", "ordered", "terms", "guide"];
 const saved = store.get("settings", {});
-FIELDS.forEach((f) => { if (saved[f] !== undefined) $(f).value = saved[f]; });
+FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else $(f).value = saved[f]; } });
 CHECKS.forEach((f) => { if (saved[f] !== undefined) $(f).checked = !!saved[f]; });
 function syncShuffle() { $("termsN").disabled = !$("terms").checked; }
 syncShuffle();
@@ -554,6 +573,14 @@ function onSetting() {
 }
 FIELDS.concat(CHECKS).forEach((f) => $(f).addEventListener("change", onSetting));
 ["title", "count", "termsN"].forEach((f) => $(f).addEventListener("input", onSetting));
+// 課題名の × ：押すと字を消して、すぐ打てるようにする
+const titleX = () => { $("titleClear").hidden = !$("title").value; };
+$("title").addEventListener("input", titleX);
+$("titleClear").addEventListener("click", () => {
+  const t = $("title"); t.value = ""; titleX(); t.focus();
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+});
+titleX();
 
 renderDates();
 
@@ -625,7 +652,7 @@ function applyCode(cfg) {
   cfg.dates.forEach((k, i) => { if (cfg.per_day[i]) perDay[k] = { units: [...cfg.per_day[i].units], count: cfg.per_day[i].count }; });
   common = new Set(cfg.common); save();
   target = "common";
-  $("count").value = cfg.count;
+  setCount(cfg.count);
   $("terms").checked = cfg.terms > 0; if (cfg.terms) $("termsN").value = cfg.terms;
   $("sections").checked = cfg.sections; $("ordered").checked = cfg.ordered; $("guide").checked = cfg.guide;
   if (cfg.dates.length) { calFrom = new Date(cfg.dates[0] + "T00:00"); calScrollTo = cfg.dates[0]; calBuilt = false; }
@@ -674,7 +701,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-f337955b7e.b64.txt";
-const PAGE_V = "c1312892ce";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "ca955d0947";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
