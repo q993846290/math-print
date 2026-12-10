@@ -144,11 +144,10 @@ legend .link { font-size: .72rem; letter-spacing: 0; }
 .unit input:checked { background: var(--ink); border-color: var(--ink); }
 .unit input:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 @media (hover: hover) { .unit:hover input:not(:checked) { border-color: var(--ink); } }
-/* 選んだ単元の数：上に細い線、数を大きな太字で。「すべて外す」は右はしの枠つきボタン */
-.chosen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: .82rem; }
-.chosen .lbl { display: flex; align-items: baseline; gap: 6px; color: var(--sub); }
-.chosen .lbl b { font-size: 1.7rem; line-height: 1; font-weight: 900; color: var(--ink); }
-.chosen .lbl.zero b { color: var(--faint); }
+/* 「すべて外す」：単元を選んでいるときだけ、一覧の下の右はしに枠つきボタンを出す（線や選んだ数の表示はなし） */
+.chosen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 14px; font-size: .82rem; }
+.chosen:empty { display: none; }
+.sec[aria-labelledby="h-unit"] { border-bottom: 0; }
 #seed.bad { border-color: var(--red); }
 #seed { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .chosen .clear { border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 5px 14px; font-size: .8rem; font-weight: 700; cursor: pointer; }
@@ -269,14 +268,14 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 .termlbl { display: flex; gap: 8px; align-items: center; cursor: pointer; flex: 1 1 auto; min-width: 0; height: 100%; }
 .termlbl input { accent-color: var(--ink); }
 .termn { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
-.termn input[type="number"] { width: 4.6em; padding: 4px 8px; text-align: right; }
-.termn:has(input:disabled) { opacity: .45; }
+.termn select { width: auto; padding: 4px 30px 4px 10px; }
+.termn:has(select:disabled) { opacity: .45; }
 /* 設定の4つのボタン：チェックボックスは見せず（読み上げ・キーボード用に残す）、オンのときはボタンを黒くぬる（学年のタブと同じ） */
 .checks .check { position: relative; }
 .checks .check > input[type="checkbox"], .termlbl input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .checks .check:has(input[type="checkbox"]:checked) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .checks .check:has(input[type="checkbox"]:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.checks .check:has(input[type="checkbox"]:checked) .termn input[type="number"] { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.checks .check:has(input[type="checkbox"]:checked) .termn select { background-color: var(--bg); color: var(--ink); border-color: var(--bg); }
 /* プレビュー：作り直し中はうすく */
 .pages canvas { transition: opacity .15s; }
 .pages.stale canvas { opacity: .4; }
@@ -340,7 +339,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
         <label class="check"><input id="guide" type="checkbox">単元の説明を入れる</label>
         <div class="check termrow">
           <label class="termlbl" for="terms"><input id="terms" type="checkbox" checked>用語の問題を入れる</label>
-          <span class="termn"><input id="termsN" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="100" value="2" aria-label="1日の問題数のうち、用語の問題の数"> 問</span>
+          <span class="termn"><select id="termsN" aria-label="1日の問題数のうち、用語の問題の数"></select></span>
         </div>
       </div>
       </div>
@@ -549,8 +548,7 @@ function renderUnits() {
 function renderChosen() {
   const n = currentSet().size;
   const box = $("chosen");
-  box.replaceChildren(el("span", { className: n ? "lbl" : "lbl zero" },
-    el("b", { textContent: String(n) }), document.createTextNode(n ? "単元を選択中" : "単元　上の一覧から選んでください")));
+  box.replaceChildren();
   if (n) box.append(el("button", { type: "button", className: "clear", textContent: "すべて外す", onclick: () => { writeSet(new Set()); renderUnits(); } }));
 }
 
@@ -562,6 +560,13 @@ function setCountOptions() {
   sel.value = "12";
 }
 setCountOptions();
+// 用語の問題数も、1日の問題数と同じように一覧から選ぶ
+$("termsN").replaceChildren(...Array.from({ length: 100 }, (_, i) => el("option", { value: String(i + 1), textContent: `${i + 1}問` })));
+$("termsN").value = "2";
+function setTermsN(v) {
+  const n = parseInt(v, 10);
+  if (n >= 1 && n <= 100) $("termsN").value = String(n);
+}
 function setCount(v) {
   const sel = $("count"), n = String(parseInt(v, 10) || 12);
   if (![...sel.options].some((o) => o.value === n)) sel.append(el("option", { value: n, textContent: `${n}問` }));
@@ -570,7 +575,7 @@ function setCount(v) {
 const FIELDS = ["title", "count", "output", "order", "termsN"];
 const CHECKS = ["sections", "ordered", "terms", "guide"];
 const saved = store.get("settings", {});
-FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else $(f).value = saved[f]; } });
+FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else if (f === "termsN") setTermsN(saved[f]); else $(f).value = saved[f]; } });
 CHECKS.forEach((f) => { if (saved[f] !== undefined) $(f).checked = !!saved[f]; });
 function syncShuffle() { $("termsN").disabled = !$("terms").checked; }
 syncShuffle();
@@ -685,7 +690,7 @@ function applyCode(cfg) {
   common = new Set(cfg.common); save();
   target = "common";
   setCount(cfg.count);
-  $("terms").checked = cfg.terms > 0; if (cfg.terms) $("termsN").value = cfg.terms;
+  $("terms").checked = cfg.terms > 0; if (cfg.terms) setTermsN(cfg.terms);
   $("sections").checked = cfg.sections; $("ordered").checked = cfg.ordered; $("guide").checked = cfg.guide;
   if (cfg.dates.length) { calFrom = new Date(cfg.dates[0] + "T00:00"); calScrollTo = cfg.dates[0]; calBuilt = false; }
   const first = cfg.common[0] || (cfg.per_day.find((d) => d) || { units: [] }).units[0];
@@ -732,8 +737,8 @@ function setMake(state) {
   }
 }
 
-const BUNDLE = "bundle-f83331c8ed.b64.txt";
-const PAGE_V = "d1b684bc60";  // ページの版（中身が変わるたびに変わる）
+const BUNDLE = "bundle-53f76d062e.b64.txt";
+const PAGE_V = "4b62c212d1";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
