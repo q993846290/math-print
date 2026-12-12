@@ -713,7 +713,7 @@ function seedInput() {
 $("seed").addEventListener("input", seedInput);
 
 // ---------- PDF ----------
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.js", location.href).href;
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.js", document.baseURI).href;
 let py = null, lastPdf = null, lastName = "", downloads = null, gothicLoaded = false;
 const inClaude = !!(window.claude && window.claude.use);
 const FONTS = ["KleeOne-SemiBold.ttf", "KaTeX_Main-Regular.ttf", "KaTeX_Math-Italic.ttf", "KaTeX_Size4-Regular.ttf", "KaTeX_AMS-Regular.ttf", "NotoSansJP-Bold-mark.ttf"];
@@ -736,7 +736,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-b48f7afdb8.b64.txt";
-const PAGE_V = "8d995cb154";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "bdab3cf339";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -765,7 +765,7 @@ async function boot() {
     const bin = async (url) => { const res = await fetch(url, { cache: "no-cache" }); if (!res.ok) throw new Error(url + " " + res.status); return new Uint8Array(await res.arrayBuffer()); };
     const [stdlib, buf, ...fonts] = await Promise.all([b64("pyodide/python_stdlib.b64.txt"), b64("py/" + BUNDLE), ...FONTS.map((f) => bin("fonts/" + f))]);
     const stdLibURL = URL.createObjectURL(new Blob([stdlib], { type: "application/zip" }));
-    py = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href, stdLibURL });
+    py = await loadPyodide({ indexURL: new URL("pyodide/", document.baseURI).href, stdLibURL });
     py.unpackArchive(buf, "zip", { extractDir: "/app" });
     py.FS.mkdirTree("/app/worksheets/fonts");
     FONTS.forEach((f, i) => py.FS.writeFile("/app/worksheets/fonts/" + f, fonts[i]));

@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<base href="../">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>プリント作成</title>
+<link rel="icon" href="appicon/print-icon.svg" type="image/svg+xml">
+<link rel="icon" href="appicon/print-icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="appicon/print-icon-192.png" sizes="192x192" type="image/png">
+<link rel="shortcut icon" href="appicon/print-icon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="appicon/print-icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* Layout: 白い紙面に罫線だけで区切る。左に設定を上から順に、右にプリントのプレビュー。色は墨一色、赤は解答の意味でだけ。 */
+:root {
+  --bg: #ffffff; --ink: #000000; --sub: #3d3d3d; --faint: #6e6e6e; --rule: #d4d4d4; --soft: #f5f5f5; --red: #c8321f; --line: #b8b8b8; --ring: rgba(0,0,0,.12); --sat: #1f5fbf;
+  --font: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #121212; --ink: #ffffff; --sub: #cfcfcf; --faint: #9a9a9a; --rule: #3a3a3a; --soft: #1c1c1c; --red: #ff8a7a; --line: #5a5a5a; --ring: rgba(255,255,255,.18); --sat: #8cb4ff; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #121212; --ink: #ffffff; --sub: #cfcfcf; --faint: #9a9a9a; --rule: #3a3a3a; --soft: #1c1c1c; --red: #ff8a7a; --line: #5a5a5a; --ring: rgba(255,255,255,.18); --sat: #8cb4ff; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* 2本指・ダブルタップで拡大しない（スクロールだけを許す。manipulation だと 2本指の拡大は許されてしまう） */
+html, body, * { touch-action: pan-x pan-y; }
+/* iPhone・iPad は、16px より小さい入力欄をタップすると画面を自動で拡大するので、入力欄の字を 16px にする */
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; font-weight: 500; line-height: 1.7; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); }
+/* 見出し・状態・「作る」「ダウンロード」を、どの画面でも1行にならべる（ボタンの位置が変わらないように） */
+.bar-in { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 16px;
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar h1 { font-size: 1.15rem; font-weight: 900; margin: 0; letter-spacing: .06em; white-space: nowrap; }
+.status { font-size: .8rem; color: var(--sub); text-align: right; line-height: 1.35; min-width: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+#save[hidden] { display: inline-block !important; visibility: hidden; }  /* まだ押せないときも場所はとっておく（「作る」が動かないように） */
+/* 上の帯は、角の丸いカードにして少しかげをつけ、ページの上にうかせる（スクロールすると、まわりに下の画面が見える） */
+.bar { background: transparent; border-bottom: 0; padding: 8px 10px 4px; pointer-events: none; }
+.bar-in { background: var(--bg); border-radius: 14px; box-shadow: 0 3px 14px rgba(0, 0, 0, .14); pointer-events: auto; padding-block: 10px; }
+/* スマホでは、状態の文字を見出しの下におき、ボタンは右に固定する */
+@media (max-width: 600px) {
+  .bar-in { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; gap: 2px 8px; padding-block: 10px; }
+  .bar h1 { grid-area: 1 / 1; font-size: 1.05rem; letter-spacing: .03em; }
+  .status { grid-area: 2 / 1; text-align: left; font-size: .72rem; -webkit-line-clamp: 1; line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .status.err { white-space: normal; }  /* まちがいのお知らせは省略しない */
+  #make { grid-area: 1 / 2 / 3 / 3; }
+  #save { grid-area: 1 / 3 / 3 / 4; }
+  .bar .btn { padding: 8px 12px; }
+  .bar { padding: 6px 6px 2px; }
+  .bar-in:has(.status:empty) h1 { grid-row: 1 / 3; align-self: center; }  /* お知らせがないときは、タイトルを上下のまん中に */
+  .status:empty { display: none; }
+  .bar-in { padding-left: 10px; padding-right: 8px; gap: 2px 6px; }
+}
+@media (max-width: 350px) {
+  .bar h1 { font-size: .95rem; letter-spacing: 0; }
+  .bar .btn { padding: 7px 9px; }
+}
+.status.err { color: var(--red); }
+
+.btn { font-weight: 700; border: 1.5px solid var(--ink); background: var(--bg); border-radius: 4px; padding: 7px 16px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn:disabled { opacity: .35; cursor: default; }
+/* 「作る」ボタンが、準備中・作成中（くるくる回るマーク）→「✓ できました」（みどり）→「作る」と変わる */
+#make { min-width: 7.4em; display: inline-flex; align-items: center; justify-content: center; gap: .4em; transition: background-color .2s, border-color .2s; }
+#make .spin { display: none; width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: mk-spin .8s linear infinite; }
+#make.loading .spin, #make.busy .spin { display: inline-block; }
+#make.loading:disabled { opacity: .55; }
+#make.done { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #make .spin { animation-duration: 2.4s; } }
+#save.ready { background: var(--ink); color: var(--bg); }
+.btn.sm { padding: 3px 10px; font-size: .8rem; border-color: var(--rule); }
+/* マウスを重ねたときの色は、マウスで操作するときだけ（タッチでは、さわったあとに色が残らないように） */
+@media (hover: hover) { .btn.sm:hover { border-color: var(--ink); } }
+.link { border: 0; background: none; padding: 0; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .8rem; }
+@media (hover: hover) { .link:hover { color: var(--ink); } }
+
+.main { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px;
+  padding-block: 8px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+.col { min-width: 0; }
+.sec { padding-block: 24px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.sec:last-child { border-bottom: 0; }
+.sec h2 { font-size: 1.05rem; font-weight: 900; margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+.sec h2 .no { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lead { color: var(--sub); font-size: .82rem; margin: 0 0 16px; }
+
+/* 日付 */
+.datewrap { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 600px) { .datewrap { grid-template-columns: minmax(0, 1fr); } }
+.cal-head { display: flex; align-items: center; justify-content: space-between; font-weight: 500; margin-bottom: 4px; }
+.cal-head button { border: 0; background: none; width: 30px; height: 30px; cursor: pointer; color: var(--sub); font-size: 1.1rem; border-radius: 50%; }
+@media (hover: hover) { .cal-head button:hover { background: var(--soft); color: var(--ink); } }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; font-variant-numeric: tabular-nums; }
+.cal .dow { font-size: .7rem; color: var(--faint); }
+.cal button { aspect-ratio: 1; max-width: 100%; border: 0; background: none; border-radius: 50%; cursor: pointer; font-size: .86rem; }
+@media (hover: hover) { .cal button:hover { background: var(--soft); } }
+.cal .hol { color: var(--faint); }
+.cal button.today { text-decoration: underline; text-underline-offset: 3px; }
+.cal button.on { background: var(--ink); color: var(--bg); }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dsum { font-weight: 900; margin-bottom: 6px; }
+.dlist { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .84rem; font-variant-numeric: tabular-nums; color: var(--sub); }
+.dlist .own { color: var(--ink); font-weight: 700; }
+
+/* 出題範囲 */
+.target { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+.target button { border: 1px solid var(--rule); background: var(--bg); border-radius: 999px; padding: 2px 12px; cursor: pointer; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.target button.own { border-color: var(--ink); }
+.target button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.daybar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: .84rem; background: var(--soft); padding: 8px 12px; border-radius: 4px; margin-bottom: 14px; }
+.daybar .grow { flex: 1 1 14em; min-width: 0; }
+.daybar input[type="number"] { width: 4.5em; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.tab { border: 1.5px solid var(--rule); background: var(--bg); border-radius: 4px; padding: 5px 12px; cursor: pointer; color: var(--ink); font-size: .88rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+@media (hover: hover) { .tab:hover { border-color: var(--ink); } }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tab .cnt { font-size: .7rem; min-width: 1.5em; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.cats { display: block; }
+.cats fieldset.seq { columns: 3 230px; column-gap: 28px; }
+.cats fieldset.seq legend { column-span: all; }
+.seq .unit { break-inside: avoid; }
+.unit .no { min-width: 1.6em; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; font-size: .8rem; margin-top: 2px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; padding: 0; margin-bottom: 4px; font-size: .76rem; font-weight: 700; color: var(--faint); letter-spacing: .1em; }
+legend .link { font-size: .72rem; letter-spacing: 0; }
+.unit { display: flex; gap: 8px; align-items: flex-start; padding: 2px 0; cursor: pointer; font-size: .92rem; line-height: 1.5; }
+/* 単元のチェックボックス：少し大きめの角丸の四角。選ぶと黒くぬられて白い ✓（ブラウザ標準の形は使わず、どの端末でも同じ形に） */
+.unit { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }  /* 続けてタッチしても、単元名の文字が選択されないように */
+.unit input { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 2px 0 0; border: 2px solid var(--faint); border-radius: 5px; background: var(--bg); display: grid; place-items: center; cursor: pointer; }
+.unit input:checked { background: var(--ink); border-color: var(--ink); }
+.unit input:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+@media (hover: hover) { .unit:hover input:not(:checked) { border-color: var(--ink); } }
+/* 「すべて外す」：単元を選んでいるときだけ、一覧の下の右はしに枠つきボタンを出す（線や選んだ数の表示はなし） */
+.chosen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 14px; font-size: .82rem; }
+.chosen:empty { display: none; }
+.sec[aria-labelledby="h-unit"] { border-bottom: 0; }
+#seed.bad { border-color: var(--red); }
+#seed { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.chosen .clear { border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 5px 14px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+@media (hover: hover) { .chosen .clear:hover { background: var(--soft); } }
+.chip { border: 1px solid var(--rule); background: var(--bg); border-radius: 4px; padding: 1px 8px; cursor: pointer; font-size: .78rem; }
+@media (hover: hover) { .chip:hover { border-color: var(--red); color: var(--red); } }
+
+/* 設定 */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 16px 20px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field label { font-size: .78rem; font-weight: 700; color: var(--sub); }
+input[type="text"], input[type="number"], select { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--bg); font-weight: 700; transition: border-color .15s, box-shadow .15s; }
+@media (hover: hover) { input[type="text"]:hover, input[type="number"]:hover, select:hover { border-color: var(--sub); } }
+/* 課題名の × ボタン（字があるときだけ出す） */
+.clr { position: relative; }
+.clr input { padding-right: 42px; }
+.clr-x { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  background: #9a9a9a; color: #fff; font-size: 13px; font-weight: 900; line-height: 1; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.clr-x:hover { background: #6e6e6e; }
+.clr-x[hidden] { display: none; }
+/* 課題名の候補（そのブラウザの中だけに保存する） */
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.presets:empty { display: none; }
+.presets button { font-size: .88rem; font-weight: 700; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--bg); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.presets button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.presets button.add { border-style: dashed; color: var(--sub); }
+input[type="text"]:focus, input[type="number"]:focus, select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--ring); }
+input::placeholder { color: var(--faint); font-weight: 500; }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.checks { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-size: .88rem; }
+.check input { margin-top: 4px; accent-color: var(--ink); }
+.check small { display: block; color: var(--sub); font-size: .76rem; }
+
+/* プレビュー */
+.preview { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 66px); align-self: start; min-width: 0; padding-top: 24px; }
+@media (max-width: 980px) { .preview { position: static; padding-top: 0; } }
+.pv-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.pv-head h2 { font-size: 1.05rem; font-weight: 900; margin: 0; }
+.pv-head span { font-size: .78rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+.pages { max-height: calc(100vh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: var(--soft); padding: 12px; border-radius: 4px; }
+@media (max-width: 980px) { .pages { max-height: 80vh; } }
+.pages canvas { width: 100%; height: auto; display: block; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+.empty { color: var(--sub); text-align: center; padding: 80px 16px; font-size: .86rem; }
+.note { font-size: .76rem; color: var(--sub); margin: 8px 0 0; }
+.note b { color: var(--red); font-weight: 500; }
+/* シンプル版の調整 */
+.sec { padding-block: 20px; }
+.sec h2 { margin-bottom: 12px; align-items: center; }
+.sec h2 .dsum { font-size: .85rem; font-weight: 500; color: var(--sub); margin: 0; }
+.sec h2 select { width: auto; font-size: .95rem; font-weight: 700; border-bottom: 1px solid var(--ink); padding: 2px 0; }
+.cal-head, .cal, .quick { max-width: 320px; }
+.quick { gap: 16px; }
+.quick .link { font-size: .85rem; }
+.chosen { margin-top: 14px; gap: 14px; }
+.grid .check { align-self: end; padding-bottom: 6px; }
+details.more { margin-top: 18px; }
+details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; margin-bottom: 14px; }
+.preview .pages { margin-top: 0; }
+/* カレンダー：枠で囲み、数字を太く大きく */
+.cal-wrap { max-width: 360px; border: 1.5px solid var(--ink); border-radius: 10px; padding: 10px 12px 12px; }
+.cal-head { max-width: none; font-weight: 900; font-size: 1.05rem; margin-bottom: 6px; }
+.cal-head button { width: 34px; height: 34px; border: 1.5px solid var(--rule); border-radius: 8px; color: var(--ink); font-weight: 900; }
+@media (hover: hover) { .cal-head button:hover { border-color: var(--ink); background: var(--bg); } }
+.cal { max-width: none; gap: 4px; }
+.cal .dow { font-size: .78rem; font-weight: 900; color: var(--ink); padding: 4px 0 6px; border-bottom: 1.5px solid var(--rule); margin-bottom: 4px; }
+.cal .sun { color: var(--red); }
+.cal .sat { color: var(--sat); }
+.cal button { font-size: 1rem; font-weight: 700; color: var(--ink); border-radius: 8px; border: 1.5px solid transparent; }
+.cal button.sun { color: var(--red); }
+.cal button.sat { color: var(--sat); }
+@media (hover: hover) { .cal button:hover { border-color: var(--ink); background: var(--bg); } }
+.cal button.today { text-decoration: none; border-color: var(--ink); }
+.cal button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* 週が上から下へ切れ目なく続くカレンダー（カレンダーの中を上下にスクロール） */
+.cal-head { justify-content: center; min-height: 34px; }
+.cal-dow { margin-bottom: 0; }
+.cal-scroll { position: relative; height: 292px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; touch-action: pan-y; }
+.cal-scroll::-webkit-scrollbar { display: none; }
+.cal-scroll .cal { gap: 0; padding-bottom: 8px; }
+.cal-scroll .dcell { padding: 2px; }
+.cal-scroll .cal button { aspect-ratio: auto; width: 100%; height: 40px; }
+/* 月の境目の線（階段の形）。t：上の横線、l：たての線、b：下の横線 */
+.cal .mcell { height: 26px; padding: 5px 0 0 6px; text-align: left; font-weight: 900; font-size: .9rem; line-height: 1.2; white-space: nowrap; overflow: visible; }
+.cal .mcell.t { border-top: 1.5px solid var(--faint); }
+/* 縦線は月の名前の欄と1日の欄の左の線を同じ列に引いて、つなぎ目が出ないようにする。曲がり角は丸く */
+.cal .mcell.l { border-left: 1.5px solid var(--faint); border-top-left-radius: 10px; }
+.cal .dcell.l { border-left: 1.5px solid var(--faint); position: relative; }
+/* 下の曲がり角：角の外側を背景色でかくし、その上に丸い線を描く（内側は透明なので、選んだ日の黒い四角はかくれない） */
+.cal .dcell.l::before { content: ""; position: absolute; left: -10px; bottom: 0; width: 10px; height: 10px; pointer-events: none;
+  background: radial-gradient(10px circle at 0 0, transparent 8.2px, var(--faint) 8.7px, var(--faint) 9.6px, var(--bg) 10.1px); }
+.cal .dcell.b { border-bottom: 1.5px solid var(--faint); }
+.cal button.past, .cal button.past.sun, .cal button.past.sat { color: var(--rule); cursor: default; background: none; border-color: transparent; }
+.cal-wrap { position: relative; }
+.cal-wrap::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 12px; height: 22px; pointer-events: none;
+  background: linear-gradient(transparent, var(--bg)); border-radius: 0 0 8px 8px; }
+
+/* 設定：枠つきのパネル */
+.setbox { border: 1.5px solid var(--rule); border-radius: 12px; padding: 18px; background: var(--bg); }
+.field label { font-size: .8rem; font-weight: 900; color: var(--ink); }
+.checks { margin-top: 16px; gap: 8px; }
+.check { border: 1.5px solid var(--rule); border-radius: 8px; padding: 10px 12px; font-weight: 700; }
+@media (hover: hover) { .check:hover { border-color: var(--sub); } }
+.check:has(input:checked) { border-color: var(--ink); }
+/* 行全体をうすくするのは、チェックボックスそのものが使えないときだけ（用語の問題の「問題数」の欄が使えないだけのときは、その欄だけうすく） */
+.check:has(input[type="checkbox"]:disabled) { opacity: .5; cursor: default; }
+.daybar input[type="number"] { padding: 4px 8px; }
+
+/* 4つのボタンは同じ縦幅にそろえる */
+.checks .check { box-sizing: border-box; height: 52px; padding: 0 12px; align-items: center; }
+.checks .check > input, .termlbl input { margin-top: 0; }
+/* 用語の問題数 */
+.termrow { flex-wrap: nowrap; align-items: center; gap: 12px; cursor: default; }
+.termlbl { display: flex; gap: 8px; align-items: center; cursor: pointer; flex: 1 1 auto; min-width: 0; height: 100%; }
+.termlbl input { accent-color: var(--ink); }
+.termn { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.termn select { width: auto; padding: 4px 30px 4px 10px; }
+.termn:has(select:disabled) { opacity: .45; }
+/* 設定の4つのボタン：チェックボックスは見せず（読み上げ・キーボード用に残す）、オンのときはボタンを黒くぬる（学年のタブと同じ） */
+.checks .check { position: relative; }
+.checks .check > input[type="checkbox"], .termlbl input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.checks .check:has(input[type="checkbox"]:checked) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.checks .check:has(input[type="checkbox"]:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.checks .check:has(input[type="checkbox"]:checked) .termn select { background-color: var(--bg); color: var(--ink); border-color: var(--bg); }
+/* プレビュー：作り直し中はうすく */
+.pages canvas { transition: opacity .15s; }
+.pages.stale canvas { opacity: .4; }
+/* iPad 用の数字パッド（iPad には数字だけのキーボードがないため） */
+.numpad { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--bg); border-top: 1.5px solid var(--ink); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.numpad .np-keys { display: grid; grid-template-columns: repeat(3, 1fr) 1.4fr; gap: 8px; max-width: 560px; margin: 0 auto; }
+.numpad[hidden] { display: none; }
+.numpad button { -webkit-tap-highlight-color: transparent; color: var(--ink); height: 52px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--bg); font-size: 1.35rem; font-weight: 700; cursor: pointer; }
+.numpad button:active { background: var(--soft); border-color: var(--ink); }
+.numpad .np-done { grid-column: 4; grid-row: 3 / span 2; background: var(--ink); color: var(--bg) !important; border-color: var(--ink); font-size: 1.05rem; }
+.numpad .np-del { grid-column: 4; grid-row: 1 / span 2; font-size: 1.1rem; }
+.numpad .np-zero { grid-column: 1 / span 3; }
+</style>
+
+</head>
+<body>
+<div class="bar">
+  <div class="bar-in">
+    <h1>プリント作成</h1>
+    <span class="status" id="status" role="status"></span>
+    <button class="btn primary" id="make" type="button" disabled aria-live="polite"><span class="spin" aria-hidden="true"></span><span class="lbl">準備中</span></button>
+    <button class="btn" id="save" type="button" disabled hidden>ダウンロード</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="col">
+    <section class="sec" aria-labelledby="h-date">
+      <h2 id="h-date">日付 <span class="dsum" id="dsum"></span></h2>
+      <div class="cal-wrap">
+      <div class="cal-head"><span id="month"></span></div>
+      <div class="cal cal-dow" id="caldow"></div>
+      <div class="cal-scroll" id="calscroll"><div class="cal" id="cal"></div></div>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-unit">
+      <h2 id="h-unit">単元</h2>
+      <div class="tabs" role="tablist" id="tabs" aria-label="学年"></div>
+      <div class="target" id="target"></div>
+      <div class="daybar" id="daybar" hidden></div>
+      <div class="cats" id="cats"></div>
+      <div class="chosen" id="chosen"></div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-set">
+      <h2 id="h-set">設定</h2>
+      <div class="setbox">
+      <div class="grid">
+        <div class="field wide"><label for="title">課題名</label><div class="clr"><input id="title" type="text" maxlength="40" value="計算プリント" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div><div class="presets" id="presets"></div></div>
+        <div class="field"><label for="count">1日の問題数</label><select id="count"></select></div>
+        <div class="field"><label for="output">出力</label>
+          <select id="output"><option value="both" selected>問題と解答</option><option value="problems">問題のみ</option><option value="answers">解答のみ</option></select></div>
+        <div class="field"><label for="order">解答の位置</label>
+          <select id="order"><option value="day" selected>日ごとに問題のあと</option><option value="last">最後にまとめる</option></select></div>
+        <div class="field"><label for="seed">プリント番号（任意）</label><input id="seed" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40" placeholder="プリント左下の番号で呼び出し"></div>
+      </div>
+      <div class="checks">
+        <label class="check"><input id="sections" type="checkbox" checked>大問構成にする</label>
+        <label class="check" title="選んだ単元を学習する順に、単元の中の問題も学習する順に並べます"><input id="ordered" type="checkbox">学習順に並べる</label>
+        <label class="check"><input id="guide" type="checkbox">単元の説明を入れる</label>
+        <div class="check termrow">
+          <label class="termlbl" for="terms"><input id="terms" type="checkbox" checked>用語の問題を入れる</label>
+          <span class="termn"><select id="termsN" aria-label="1日の問題数のうち、用語の問題の数"></select></span>
+        </div>
+      </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="preview" aria-label="プレビュー">
+    <div class="pages" id="pages"><div class="empty">ここにプリントが表示されます</div></div>
+    <p class="note"><span id="pinfo"></span></p>
+  </aside>
+</div>
+
+<div class="numpad" id="numpad" hidden aria-label="数字の入力"><div class="np-keys">
+  <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" class="np-del" data-k="del" aria-label="1文字消す">⌫</button>
+  <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+  <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" class="np-done" data-k="done">完了</button>
+  <button type="button" class="np-zero" data-k="0">0</button>
+</div></div>
+
+<script src="pyodide/pyodide.js"></script>
+<script src="pdf.min.js"></script>
+<script>
+const UNITS = [{"grade": "小学1年", "cats": [{"cat": "学校で習う順", "units": [["e1_add_nocarry", "たし算（くり上がりなし）"], ["e1_sub_noborrow", "ひき算（くり下がりなし）"], ["c1_compose", "20までの数の構成"], ["c1_clock", "時計の読み方（何時・何時半）"], ["c1_three", "3つの数の計算"], ["e1_add_carry", "たし算（くり上がりあり）"], ["e1_sub_borrow", "ひき算（くり下がりあり）"], ["c1_shapes", "かたち（さんかく・しかく・つみ木）"], ["w1_word", "たし算・ひき算の文章題"], ["c1_numbers", "100までの数・数の順序と大小"], ["c1_tens", "何十のたし算・ひき算"], ["c1_kurabe", "ながさ・ひろさくらべ"]]}]}, {"grade": "小学2年", "cats": [{"cat": "学校で習う順", "units": [["c2_graph", "ひょうとグラフ"], ["e2_add2", "2けたのたし算"], ["e2_sub2", "2けたのひき算"], ["c2_length", "長さ・かさの単位（cm・mm・m・L・dL・mL）"], ["c2_place", "1000・10000までの数"], ["c2_time", "時刻と時間"], ["c2_vertical", "たし算・ひき算の筆算"], ["w2_addsub", "たし算・ひき算の文章題"], ["c2_shapes", "三角形と四角形（長方形・正方形・直角三角形）"], ["e2_kuku", "かけ算九九"], ["c2_mul_property", "かけ算の性質"], ["w2_mul", "かけ算の文章題"], ["c2_frac", "分数（2分の1・4分の1）"], ["c2_box", "はこの形"], ["c2_pattern", "数の並び方・規則性"]]}]}, {"grade": "小学3年", "cats": [{"cat": "学校で習う順", "units": [["e3_div_exact", "わり算（あまりなし）"], ["e3_add3", "3けたのたし算"], ["e3_sub3", "3けたのひき算"], ["c3_add4", "4けたのたし算・ひき算"], ["c3_units", "長さ・重さ・時間の単位（km・kg・t・秒）"], ["e3_div_rem", "わり算（あまりあり）"], ["w3_rem", "あまりのあるわり算の文章題"], ["c3_big", "大きな数（一万・十万・百万）"], ["e3_mul_x1", "かけ算（×1けた）"], ["c3_bargraph", "表とぼうグラフ"], ["c3_vertical_mul", "かけ算の筆算（2・3けた×1けた）"], ["c3_circle", "円の半径と直径"], ["c3_sphere", "球"], ["c3_dec1", "小数のたし算・ひき算（小数第1位）"], ["c3_frac_compare", "分数の大小"], ["c3_box", "□を使った式"], ["e3_mul_2x2", "かけ算（2けた×2けた）"], ["c3_triangles", "二等辺三角形・正三角形"], ["w3_word", "かけ算・わり算の文章題"]]}]}, {"grade": "小学4年", "cats": [{"cat": "学校で習う順", "units": [["c4_big", "大きな数（億・兆）"], ["c4_linegraph", "折れ線グラフ"], ["e4_div_3by1", "わり算（3けた÷1けた）"], ["c4_angle", "角の大きさ"], ["e4_dec_addsub", "小数のたし算・ひき算"], ["e4_div_by2", "わり算（÷2けた）"], ["c4_round", "概数・四捨五入"], ["e4_order", "計算のじゅんじょ（四則混合）"], ["c4_perp", "垂直と平行"], ["c4_quad", "平行四辺形・ひし形"], ["c4_box2", "□や△を使った式"], ["c4_change", "変わり方（ともなって変わる量）"], ["g4_rect", "長方形・正方形の面積とまわり"], ["c4_area_unit", "面積の単位（cm²・m²・a・ha・km²）"], ["c4_dec_muldiv", "小数のかけ算・わり算（×整数・÷整数）"], ["c4_mixed", "仮分数と帯分数"], ["c4_frac_same", "同分母分数のたし算・ひき算"], ["c4_cuboid", "直方体と立方体"], ["w4_word", "わり算・小数・何倍の文章題"]]}]}, {"grade": "小学5年", "cats": [{"cat": "学校で習う順", "units": [["c5_int_dec", "整数と小数のしくみ"], ["g5_volume", "体積"], ["c5_prop", "比例"], ["e5_dec_mul", "小数のかけ算"], ["e5_dec_div", "小数のわり算"], ["c5_congruent", "合同な図形"], ["g5_triangle_angle", "三角形の角"], ["c5_quad_angle", "四角形・多角形の角"], ["c5_evenodd", "偶数と奇数"], ["c5_divisors", "倍数と公倍数"], ["c5_gcd_lcm", "約数と公約数"], ["c5_frac_dec", "分数と小数・整数の関係"], ["e5_frac_addsub", "分数のたし算とひき算（約分・通分）"], ["c5_average", "平均"], ["c5_per_unit", "単位量あたりの大きさ"], ["c5_speed", "速さ"], ["g5_area", "面積（三角形・平行四辺形・台形・ひし形）"], ["c5_percent", "割合（百分率・歩合）"], ["c5_bandgraph", "割合のグラフ（帯グラフ・円グラフ）"], ["c5_change5", "変わり方（○と△の式）"], ["c5_regular", "円と正多角形"], ["c5_prism", "角柱と円柱"], ["w5_word", "小数・分数・割合の文章題"]]}]}, {"grade": "小学6年", "cats": [{"cat": "学校で習う順", "units": [["c6_symmetry", "対称な図形"], ["c6_letter", "文字を使った式"], ["e6_frac_muldiv", "分数のかけ算・わり算"], ["c6_mixed", "分数・小数・整数の混合計算"], ["c6_ratio", "比と比の値"], ["w6_ratio", "比の文章題"], ["c6_scale", "拡大図と縮図（縮尺）"], ["g6_circle", "円の面積・円周の長さ"], ["c6_prism_vol", "角柱・円柱の体積"], ["c6_approx", "およその面積・体積"], ["c6_proportion", "比例・反比例"], ["c6_cases", "起こり得る場合の数"], ["c6_dotplot", "ドットプロット"], ["c6_data", "代表値（平均値・中央値・最頻値）"], ["w6_word", "分数・比・速さの文章題"]]}]}, {"grade": "中学1年", "cats": [{"cat": "学校で習う順", "units": [["d1_signed", "正の数・負の数と量の表し方"], ["d1_abs", "絶対値と数の大小"], ["j1_int_addsub", "正の数・負の数の加法・減法"], ["j1_int_muldiv", "正の数・負の数の乗法・除法・累乗"], ["d1_mixed4", "四則の混じった計算"], ["d1_numset", "数の集合と四則計算"], ["d3_prime", "素因数分解"], ["d1_signed_use", "正の数・負の数の利用"], ["d1_expr", "文字式の表し方・数量の表し方"], ["d1_value", "式の値"], ["j1_letter", "1次式の計算"], ["j1_ineq", "関係を表す式（等式・不等式）"], ["d1_eq_sol", "方程式とその解・等式の性質"], ["j1_linear_eq", "1次方程式の解き方"], ["d1_eq_more", "かっこ・分数・小数を含む方程式"], ["d1_ratio", "比と比例式"], ["d1_word_eq", "方程式の利用（基本）"], ["w7_word", "方程式の利用（応用）"], ["d1_func_intro", "関数と変域"], ["d1_func", "比例・反比例の式"], ["d1_coord", "座標"], ["g1_prop_graph", "比例・反比例のグラフ"], ["d1_prop_use", "比例・反比例の利用"], ["h1_lines", "直線と図形"], ["h1_move", "図形の移動"], ["h1_construct", "基本の作図"], ["h1_circle", "円とおうぎ形の性質"], ["h1_sector", "おうぎ形の弧の長さと面積"], ["h1_solid_kind", "いろいろな立体"], ["h1_space", "空間内の平面と直線"], ["h1_view", "立体のいろいろな見方（回転体・投影図）"], ["d1_surface", "立体の表面積"], ["h1_solid", "立体の体積"], ["h1_sphere", "球の表面積と体積"], ["d1_freq", "度数分布表とヒストグラム"], ["d1_relfreq", "相対度数"], ["d1_rep", "代表値（平均値・中央値・最頻値）"], ["d1_prob1", "ことがらの起こりやすさ"], ["d1_approx", "近似値と有効数字"]]}]}, {"grade": "中学2年", "cats": [{"cat": "学校で習う順", "units": [["j2_terms", "単項式と多項式"], ["j2_poly", "多項式の計算"], ["j2_monomial", "単項式の乗法・除法"], ["j2_value", "式の値"], ["d2_explain", "式による説明"], ["j2_fig_expr", "図形への利用（文字式）"], ["d2_transform", "等式の変形"], ["j2_simul_sol", "連立方程式とその解"], ["j2_simul", "連立方程式の解き方（加減法・代入法）"], ["j2_simul_var", "いろいろな連立方程式"], ["d2_word_simul", "連立方程式の利用（基本）"], ["w8_word", "連立方程式の利用（応用）"], ["d2_linear", "1次関数と変化の割合"], ["g2_linear_graph", "1次関数のグラフと変域"], ["d2_lin_eq", "1次関数の式を求めること"], ["d2_eq_graph", "方程式とグラフ"], ["d2_lin_fig", "1次関数と図形"], ["d2_linear_use", "1次関数の利用"], ["h2_parallel", "平行線と角"], ["h2_polygon", "多角形の角"], ["h2_cong_prop", "合同な図形の性質と表し方"], ["h2_congruent", "三角形の合同条件"], ["h2_proof", "証明のすすめ方"], ["h2_isosceles", "二等辺三角形"], ["h2_right_cong", "直角三角形の合同"], ["h2_parallelogram", "平行四辺形の性質"], ["h2_pg_cond", "平行四辺形になるための条件・特別な平行四辺形"], ["h2_area_par", "平行線と面積"], ["d2_prob", "確率"], ["d2_quartile", "箱ひげ図とデータの活用"]]}]}, {"grade": "中学3年", "cats": [{"cat": "学校で習う順", "units": [["j3_polymono", "多項式と単項式の乗法・除法"], ["j3_expand", "多項式の乗法（式の展開）"], ["j3_formula", "乗法公式"], ["j3_expand_mix", "いろいろな式の展開"], ["j3_factor", "因数分解（共通因数・公式の利用）"], ["j3_factor_mix", "いろいろな因数分解"], ["j3_calc_use", "式の計算の利用"], ["j3_sqrt_mean", "平方根の意味"], ["j3_sqrt_order", "平方根の大小・有理数と無理数"], ["j3_sqrt", "根号をふくむ式の乗法・除法"], ["d3_rationalize", "分母の有理化と近似値"], ["j3_sqrt_int", "根号をふくむ数が自然数になる条件"], ["j3_sqrt_addsub", "根号をふくむ式の加法・減法"], ["j3_sqrt_mixed", "根号をふくむ式のいろいろな計算"], ["j3_sqrt_part", "平方根の整数部分と小数部分"], ["j3_quad_def", "2次方程式とその解"], ["j3_quad_sqrt", "2次方程式（平方根の考えで解く）"], ["d3_quad_more", "2次方程式（解の公式）"], ["j3_quad", "2次方程式（因数分解で解く）"], ["j3_quad_mix", "いろいろな2次方程式"], ["j3_quad_coef", "2次方程式の解と係数"], ["w9_word", "2次方程式の利用（数の問題）"], ["j3_quad_fig", "2次方程式の利用（図形・動点）"], ["d3_ax2", "関数 y=ax²"], ["g3_ax2_graph", "関数 y=ax² のグラフ"], ["d3_ax2_range", "関数 y=ax² の変域"], ["d3_ax2_rate", "関数 y=ax² の変化の割合"], ["d3_ax2_use", "関数 y=ax² の利用"], ["d3_parab_line", "放物線と直線"], ["d3_step", "いろいろな関数"], ["h3_sim_basic", "相似な図形の性質"], ["h3_similar", "三角形の相似条件"], ["h3_sim_use", "相似の利用"], ["h3_ratio", "三角形と比・平行線と線分の比"], ["h3_midpoint", "中点連結定理"], ["d3_similar", "相似な図形の面積比・体積比"], ["d3_inscribed", "円周角の定理"], ["d3_inscribed2", "円周角の定理の逆・円と相似"], ["h3_pythagoras", "三平方の定理とその逆"], ["h3_pyth_use", "三平方の定理の利用（平面図形）"], ["h3_pyth_solid", "三平方の定理の利用（空間図形）"], ["d3_census", "全数調査と標本調査"], ["d3_sample", "標本調査の利用"]]}]}];
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pp:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pp:" + k, JSON.stringify(v)); } catch {} },
+};
+const DOW = "日月火水木金土";
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const short = (k) => { const d = new Date(k + "T00:00"); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+
+// 学年は「小学1年」のままデータ・保存に使い、画面には「小1」「中1」と短く出す
+const gradeShort = (g) => g.replace(/^小学(\d)年$/, "小$1").replace(/^中学(\d)年$/, "中$1");
+const unitName = {};
+for (const g of UNITS) for (const c of g.cats) for (const [k, n] of c.units) unitName[k] = `${gradeShort(g.grade)} ${n}`;
+let common = new Set(store.get("units", ["e5_frac_addsub", "w5_word", "g5_area"]).filter((k) => unitName[k]));
+// 「この日だけの単元」はこの画面を開いている間だけ使う（前回の設定が見えないまま残らないように）
+let perDay = {};
+try { localStorage.removeItem("pp:perDay"); } catch {}
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const dates = new Set([iso(today)]);
+let target = "common";
+let grade = store.get("grade", "小学5年");
+if (!UNITS.some((g) => g.grade === grade)) grade = UNITS[0].grade;
+
+const save = () => { store.set("units", [...common]); };
+const currentSet = () => (target !== "common" && perDay[target] ? new Set(perDay[target].units) : common);
+function writeSet(s) { if (target !== "common" && perDay[target]) perDay[target].units = [...s]; else common = s; save(); schedule(); }
+
+// ---------- 日付 ----------
+// 先月のはじめから 1年先まで、週を切れ目なくならべる。日付を選ぶたびに作り直すとスクロールの位置がもどるので、
+// 1回だけ作って、あとは選んだ日の印だけを書きかえる。
+const calCells = new Map();
+let calBuilt = false, calFrom = null, calScrollTo = null;
+function buildCal() {
+  calCells.clear();
+  $("caldow").replaceChildren(...DOW.split("").map((d, i) => el("div", { className: "dow" + (i === 0 ? " sun" : i === 6 ? " sat" : ""), textContent: d })));
+  const grid = $("cal");
+  grid.replaceChildren();
+  // 過去の日は選ばないので、今週から出す（番号で呼び出した前のプリントは、その日から）
+  let first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+  let end = new Date(today.getFullYear() + 1, today.getMonth() + 1, 0);
+  if (calFrom && calFrom < first) first = new Date(calFrom.getFullYear(), calFrom.getMonth(), calFrom.getDate());  // 番号で呼び出した前のプリントの日付
+  if (calFrom && calFrom > end) end = new Date(calFrom.getFullYear(), calFrom.getMonth() + 1, 0);
+  let d = new Date(first.getFullYear(), first.getMonth(), first.getDate() - first.getDay());
+  const weekTop = new Map();  // その週の日付 → 週のいちばん上の要素（月の見出しがあれば見出し）
+  while (d <= end) {
+    // その週に 1日があれば、月の境目を階段の形の線で区切る：
+    // 1日から右は週の上（見出しの上）に横の線、1日の左にたての線、1日より前の日の下に横の線。見出しは 1日の上に書く。
+    let one = -1;
+    for (let i = 0; i < 7; i++) if (new Date(d.getFullYear(), d.getMonth(), d.getDate() + i).getDate() === 1) one = i;
+    let top = null;
+    if (one >= 0) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + one);
+      for (let i = 0; i < 7; i++) {
+        const c = el("div", { className: "mcell" + (i >= one ? " t" : "") + (i === one && one > 0 ? " l" : "") });
+        if (i === one) { c.textContent = `${x.getMonth() === 0 ? x.getFullYear() + "年" : ""}${x.getMonth() + 1}月`; c.classList.add("lab"); }
+        if (i === 0) top = c;
+        grid.append(c);
+      }
+    }
+    for (let i = 0; i < 7; i++, d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      const date = d, k = iso(date);
+      const cell = el("div", { className: "dcell" + (one > 0 && i < one ? " b" : "") + (one > 0 && i === one ? " l" : "") });
+      const b = el("button", { type: "button", textContent: date.getDate() });
+      b.dataset.k = k;
+      b.dataset.ym = `${date.getFullYear()}-${date.getMonth()}`;
+      b.setAttribute("aria-label", `${date.getMonth() + 1}月${date.getDate()}日`);
+      b.addEventListener("click", () => { if (dates.has(k)) dates.delete(k); else if (dates.size < 31) dates.add(k); renderDates(); schedule(); });
+      if (i === 0 && !top) top = cell;
+      weekTop.set(k, top);
+      calCells.set(k, { b, date });
+      cell.append(b);
+      grid.append(cell);
+    }
+  }
+  calBuilt = true;
+  // 今日の週がいちばん上に来るようにする（番号で呼び出したときは、そのプリントの最初の日）
+  const sc = $("calscroll");
+  const goal = weekTop.get(calScrollTo) || weekTop.get(iso(today));
+  calScrollTo = null;
+  requestAnimationFrame(() => { if (goal) sc.scrollTop = Math.max(0, goal.offsetTop); showMonth(); });
+  if (!sc.dataset.on) { sc.addEventListener("scroll", showMonth, { passive: true }); sc.dataset.on = "1"; }
+}
+// 見出しには、いちばん上に見えている週の土曜日の月を出す
+function showMonth() {
+  const sc = $("calscroll");
+  const bs = [...$("cal").querySelectorAll("button")];
+  const i = bs.findIndex((b) => b.offsetTop + b.offsetHeight > sc.scrollTop + 6);
+  if (i < 0) return;
+  const sat = bs[Math.min(bs.length - 1, Math.floor(i / 7) * 7 + 6)];
+  const [y, m] = sat.dataset.ym.split("-").map(Number);
+  $("month").textContent = `${y}年${m + 1}月`;
+}
+function renderCal() {
+  if (!calBuilt) buildCal();
+  for (const [k, { b, date }] of calCells) {
+    const past = date < today && !dates.has(k);  // 終わった日はうすく出して、選べないようにする
+    b.className = [date.getDay() === 0 ? "sun" : date.getDay() === 6 ? "sat" : "", dates.has(k) ? "on" : "", k === iso(today) ? "today" : "", past ? "past" : ""].join(" ");
+    b.disabled = past;
+    b.setAttribute("aria-pressed", dates.has(k) ? "true" : "false");
+  }
+}
+function renderDates() {
+  renderCal();
+  const list = [...dates].sort();
+  // 選ばれていない日や、1日だけのときは「この日だけの単元」を消す（画面に見えない設定を残さない）
+  for (const k of Object.keys(perDay)) if (!dates.has(k) || dates.size < 2) delete perDay[k];
+  if (target !== "common" && !dates.has(target)) target = "common";
+  $("dsum").textContent = list.length ? `${list.length}日分` : "日付なし";
+  renderTarget();
+  renderUnits();
+}
+
+// ---------- 出題範囲 ----------
+function renderTarget() {
+  const list = [...dates].sort();
+  const box = $("target");
+  box.hidden = list.length < 2;
+  box.replaceChildren();
+  const mk = (key, text) => {
+    const b = el("button", { type: "button", textContent: text });
+    b.setAttribute("aria-pressed", target === key ? "true" : "false");
+    if (key !== "common" && perDay[key]) b.classList.add("own");
+    b.addEventListener("click", () => { target = key; renderTarget(); renderUnits(); });
+    box.append(b);
+  };
+  mk("common", "すべての日");
+  list.forEach((k) => mk(k, short(k)));
+  const bar = $("daybar");
+  const own = list.filter((k) => perDay[k]);
+  if (target === "common" && !box.hidden && own.length) {
+    // 「すべての日」を編集中でも、別の単元を使う日があることを見えるようにする
+    bar.hidden = false;
+    bar.replaceChildren(el("span", { className: "grow", textContent: `${own.map(short).join("、")} は、その日だけの単元で作ります。` }),
+      el("button", { className: "link", type: "button", textContent: "すべての日を同じ単元にする", onclick: () => { own.forEach((k) => delete perDay[k]); renderDates(); schedule(); } }));
+    return;
+  }
+  bar.hidden = target === "common" || box.hidden;
+  if (bar.hidden) return;
+  if (!perDay[target]) {
+    bar.replaceChildren(el("span", { className: "grow", textContent: `${short(target)} は「すべての日」と同じ単元です。` }),
+      el("button", { className: "btn sm", type: "button", textContent: "この日だけ選び直す", onclick: () => {
+        perDay[target] = { units: [...common], count: null }; save(); renderDates(); schedule();
+      } }));
+  } else {
+    const cnt = el("input", { type: "number", id: "daycount", min: 1, max: 100, placeholder: $("count").value, value: perDay[target].count || "" });
+    cnt.addEventListener("input", () => { const v = parseInt(cnt.value, 10); perDay[target].count = v >= 1 && v <= 100 ? v : null; save(); schedule(); });
+    bar.replaceChildren(el("span", { className: "grow", textContent: `${short(target)} だけの単元を選んでいます。` }),
+      el("label", { htmlFor: "daycount", textContent: "問題数" }), cnt,
+      el("button", { className: "link", type: "button", textContent: "元に戻す", onclick: () => { delete perDay[target]; save(); renderDates(); schedule(); } }));
+  }
+}
+
+function renderTabs() {
+  const sel = currentSet();
+  $("tabs").replaceChildren(...UNITS.map((g) => {
+    const b = el("button", { type: "button", className: "tab", textContent: gradeShort(g.grade) });
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", g.grade === grade ? "true" : "false");
+    const n = g.cats.flatMap((c) => c.units).filter(([k]) => sel.has(k)).length;
+    if (n) b.append(el("span", { className: "cnt", textContent: n }));
+    b.addEventListener("click", () => { grade = g.grade; store.set("grade", grade); renderUnits(); });
+    return b;
+  }));
+}
+
+function renderUnits() {
+  renderTabs();
+  const sel = currentSet();
+  $("cats").replaceChildren(...UNITS.find((x) => x.grade === grade).cats.map((c) => {
+    const fs = el("fieldset", { className: "seq", ariaLabel: "単元" });
+    c.units.forEach(([key, name], i) => {
+      const cb = el("input", { type: "checkbox", id: "u_" + key, checked: sel.has(key) });
+      cb.addEventListener("change", () => { const s = currentSet(); cb.checked ? s.add(key) : s.delete(key); writeSet(s); renderTabs(); renderChosen(); });
+      fs.append(el("label", { className: "unit" }, cb, el("span", { textContent: name })));
+    });
+    return fs;
+  }));
+  renderChosen();
+}
+
+function renderChosen() {
+  const n = currentSet().size;
+  const box = $("chosen");
+  box.replaceChildren();
+  if (n) box.append(el("button", { type: "button", className: "clear", textContent: "すべて外す", onclick: () => { writeSet(new Set()); renderUnits(); } }));
+}
+
+// ---------- 設定 ----------
+// 1日の問題数は、タッチすると出る一覧（iPhone では回して選ぶ画面）から選ぶ
+function setCountOptions() {
+  const sel = $("count");
+  sel.replaceChildren(...Array.from({ length: 100 }, (_, i) => el("option", { value: String(i + 1), textContent: `${i + 1}問` })));
+  sel.value = "12";
+}
+setCountOptions();
+// 用語の問題数も、1日の問題数と同じように一覧から選ぶ
+$("termsN").replaceChildren(...Array.from({ length: 100 }, (_, i) => el("option", { value: String(i + 1), textContent: `${i + 1}問` })));
+$("termsN").value = "2";
+function setTermsN(v) {
+  const n = parseInt(v, 10);
+  if (n >= 1 && n <= 100) $("termsN").value = String(n);
+}
+function setCount(v) {
+  const sel = $("count"), n = String(parseInt(v, 10) || 12);
+  if (![...sel.options].some((o) => o.value === n)) sel.append(el("option", { value: n, textContent: `${n}問` }));
+  sel.value = n;
+}
+const FIELDS = ["title", "count", "output", "order", "termsN"];
+const CHECKS = ["sections", "ordered", "terms", "guide"];
+const saved = store.get("settings", {});
+FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else if (f === "termsN") setTermsN(saved[f]); else $(f).value = saved[f]; } });
+CHECKS.forEach((f) => { if (saved[f] !== undefined) $(f).checked = !!saved[f]; });
+function syncShuffle() { $("termsN").disabled = !$("terms").checked; }
+syncShuffle();
+function onSetting() {
+  const s = {};
+  FIELDS.forEach((k) => (s[k] = $(k).value));
+  CHECKS.forEach((k) => (s[k] = $(k).checked));
+  store.set("settings", s);
+  syncShuffle();
+  schedule();
+}
+FIELDS.concat(CHECKS).forEach((f) => $(f).addEventListener("change", onSetting));
+["title", "count", "termsN"].forEach((f) => $(f).addEventListener("input", onSetting));
+// 課題名の × ：押すと字を消して、すぐ打てるようにする
+const titleX = () => { $("titleClear").hidden = !$("title").value; };
+$("title").addEventListener("input", titleX);
+$("titleClear").addEventListener("click", () => {
+  const t = $("title"); t.value = ""; titleX(); t.focus();
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+});
+titleX();  // 最初の表示
+// 課題名の候補：押すとその名前が入る。「＋ 追加」で、いまの課題名を候補に足す。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
+let titlePresets = store.get("titlePresets", ["天晴くん 宿題", "陽翔くん 宿題", "航基くん 宿題"]);  // はじめから入れておく候補（消すこともできる）
+function renderPresets() {
+  const box = $("presets"), cur = $("title").value.trim();
+  const kids = titlePresets.map((v, i) => {
+    const b = el("button", { type: "button", className: v === cur ? "on" : "", textContent: v });
+    b.setAttribute("aria-label", `課題名を「${v}」にする`);
+    b.addEventListener("click", () => {
+      const t = $("title"); t.value = v; t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return b;
+  });
+  if (cur && !titlePresets.includes(cur)) {
+    const add = el("button", { type: "button", className: "add", textContent: titlePresets.length ? "＋ 追加" : "＋ いまの課題名を候補に追加" });
+    add.addEventListener("click", () => { titlePresets.push(cur); store.set("titlePresets", titlePresets); renderPresets(); });
+    kids.push(add);
+  }
+  box.replaceChildren(...kids);
+}
+$("title").addEventListener("input", renderPresets);
+renderPresets();
+
+renderDates();
+
+// ---------- 呼び出しコード（プリント番号） ----------
+// プリントの左下の「No.」に、問題が決まる設定（問題の種・単元・日ごとの単元・問題数・日付・用語の問題数・
+// 大問構成・学習順・単元の説明）をまとめた番号を書く。この番号を「プリント番号」の欄に入れると、同じプリントを呼び出せる。
+// 出力（問題・解答）と解答の位置は入れない（呼び出してから自由に選べるように）。課題名も入れない。
+// 単元の番号は CODE_UNITS の並び順。あとから単元を足すときは、必ず末尾に足す（並べかえると前の番号が読めなくなる）。
+const CODE_UNITS = ["e1_add_nocarry","e1_sub_noborrow","c1_compose","c1_clock","c1_three","e1_add_carry","e1_sub_borrow","w1_word","c1_numbers","c1_kurabe","c2_graph","e2_add2","e2_sub2","c2_length","c2_place","c2_time","c2_vertical","w2_addsub","e2_kuku","c2_mul_property","w2_mul","c2_frac","c2_pattern","e3_div_exact","e3_add3","e3_sub3","c3_add4","c3_units","e3_div_rem","c3_big","e3_mul_x1","c3_bargraph","c3_vertical_mul","c3_circle","c3_dec1","c3_frac_compare","c3_box","e3_mul_2x2","w3_word","c4_big","c4_linegraph","e4_div_3by1","c4_angle","e4_dec_addsub","e4_div_by2","c4_round","e4_order","c4_frac_same","c4_quad","c4_box2","g4_rect","c4_area_unit","c4_dec_muldiv","c4_cuboid","w4_word","g5_volume","e5_dec_mul","e5_dec_div","c5_congruent","g5_triangle_angle","c5_divisors","c5_gcd_lcm","c5_frac_dec","e5_frac_addsub","c5_average","c5_per_unit","c5_speed","g5_area","c5_percent","c5_regular","w5_word","c6_symmetry","c6_letter","e6_frac_muldiv","c6_mixed","c6_ratio","c6_scale","g6_circle","c6_prism_vol","c6_proportion","c6_cases","c6_data","w6_word","d1_abs","j1_int_addsub","j1_int_muldiv","j1_letter","d1_value","j1_linear_eq","d1_eq_more","d1_word_eq","w7_word","d1_func","g1_prop_graph","h1_sector","h1_solid","d1_surface","d1_relfreq","j2_poly","j2_monomial","d2_transform","j2_simul","d2_word_simul","w8_word","d2_linear","g2_linear_graph","h2_parallel","h2_polygon","h2_congruent","d2_prob","d2_quartile","j3_expand","j3_factor","d3_prime","j3_sqrt","d3_rationalize","j3_quad","d3_quad_more","w9_word","d3_ax2","g3_ax2_graph","h3_similar","d3_similar","d3_inscribed","h3_pythagoras","d3_sample","c1_shapes","c1_tens","c2_shapes","c2_box","w3_rem","c3_sphere","c3_triangles","c4_perp","c4_change","c4_mixed","c5_quad_angle","c5_bandgraph","c5_prism","w6_ratio","c6_approx","c6_dotplot","j1_ineq","h1_move","h1_construct","h1_space","d2_explain","d2_linear_use","h2_isosceles","h2_parallelogram","d3_parab_line","h3_ratio","h3_pyth_use","h2_cong_prop","c5_int_dec","c5_prop","c5_evenodd","c5_change5","j2_terms","j2_value","j2_fig_expr","j2_simul_sol","j2_simul_var","d2_lin_eq","d2_eq_graph","d2_lin_fig","h2_proof","h2_right_cong","h2_pg_cond","h2_area_par","d1_signed","d1_mixed4","d1_numset","d1_signed_use","d1_expr","d1_eq_sol","d1_ratio","d1_func_intro","d1_coord","d1_prop_use","h1_lines","h1_circle","h1_solid_kind","h1_view","h1_sphere","d1_freq","d1_rep","d1_prob1","d1_approx","j3_polymono","j3_formula","j3_expand_mix","j3_factor_mix","j3_calc_use","j3_sqrt_mean","j3_sqrt_order","j3_sqrt_int","j3_sqrt_addsub","j3_sqrt_mixed","j3_sqrt_part","j3_quad_def","j3_quad_sqrt","j3_quad_mix","j3_quad_coef","j3_quad_fig","d3_ax2_range","d3_ax2_rate","d3_ax2_use","d3_step","h3_sim_basic","h3_sim_use","h3_midpoint","d3_inscribed2","h3_pyth_solid","d3_census"];
+for (const g of UNITS) for (const c of g.cats) for (const [k] of c.units) if (!CODE_UNITS.includes(k)) CODE_UNITS.push(k);
+const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // 見まちがえやすい I・L・O・U は使わない
+const DAY0 = Date.UTC(2024, 0, 1);
+const dayNo = (k) => Math.round((Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) - DAY0) / 86400000);
+const dayKey = (n) => { const d = new Date(DAY0 + n * 86400000); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
+function codeCheck(bits) { let h = 0x9d; for (const b of bits) h = ((h * 33) ^ (b + 7)) & 0xffff; return (h ^ (h >> 8)) & 0xff; }
+
+function encodeCode(cfg) {
+  const bits = [];
+  const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+  const putVar = (v) => { do { const c = v & 7; v >>= 3; bits.push(v ? 1 : 0); put(c, 3); } while (v); };
+  const putUnits = (us) => { const ids = us.map((k) => CODE_UNITS.indexOf(k)).filter((i) => i >= 0); put(ids.length, 7); ids.forEach((i) => put(i, 8)); };
+  put(1, 3);  // 版
+  put(cfg.seed, 16); put(cfg.count, 7);
+  put(cfg.sections ? 1 : 0, 1); put(cfg.ordered ? 1 : 0, 1); put(cfg.guide ? 1 : 0, 1);
+  put(cfg.terms ? 1 : 0, 1); if (cfg.terms) put(cfg.terms, 7);
+  put(cfg.dates.length, 5);
+  cfg.dates.forEach((k, i) => (i ? putVar(dayNo(k) - dayNo(cfg.dates[i - 1]) - 1) : put(dayNo(k), 13)));
+  putUnits(cfg.common);
+  if (cfg.dates.length > 1) cfg.per_day.forEach((d) => { put(d ? 1 : 0, 1); if (d) { putUnits(d.units); put(d.count || 0, 7); } });
+  put(codeCheck(bits), 8);
+  while (bits.length % 5) bits.push(0);
+  let out = "";
+  for (let i = 0; i < bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5).join(""), 2)];
+  return out.match(/.{1,4}/g).join("-");
+}
+
+function decodeCode(text) {
+  const t = String(text).toUpperCase().replace(/[\s\-ー－]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  if (t.length < 12 || /[^0-9A-Z]/.test(t)) return null;
+  const bits = [];
+  for (const ch of t) { const v = B32.indexOf(ch); if (v < 0) return null; for (let i = 4; i >= 0; i--) bits.push((v >> i) & 1); }
+  let p = 0;
+  const get = (n) => { let v = 0; for (let i = 0; i < n; i++) { if (p >= bits.length) throw 0; v = v * 2 + bits[p++]; } return v; };
+  const getVar = () => { let v = 0, sh = 0, more; do { more = get(1); v |= get(3) << sh; sh += 3; } while (more && sh < 24); return v; };
+  const getUnits = () => { const n = get(7), us = []; for (let i = 0; i < n; i++) { const k = CODE_UNITS[get(8)]; if (!k) throw 0; us.push(k); } return us; };
+  try {
+    if (get(3) !== 1) return null;
+    const cfg = { seed: get(16), count: get(7), sections: !!get(1), ordered: !!get(1), guide: !!get(1) };
+    cfg.terms = get(1) ? get(7) : 0;
+    const n = get(5);
+    cfg.dates = [];
+    for (let i = 0; i < n; i++) cfg.dates.push(i ? dayKey(dayNo(cfg.dates[i - 1]) + 1 + getVar()) : dayKey(get(13)));
+    cfg.common = getUnits();
+    cfg.per_day = cfg.dates.map(() => null);
+    if (n > 1) cfg.per_day = cfg.dates.map(() => (get(1) ? { units: getUnits(), count: get(7) || null } : null));
+    const body = bits.slice(0, p);
+    if (get(8) !== codeCheck(body)) return null;
+    if (bits.slice(p).some((b) => b) || bits.length - p >= 5) return null;  // 余分な文字がある
+    if (!(cfg.seed >= 1 && cfg.count >= 1 && cfg.count <= 100)) return null;
+    return cfg;
+  } catch { return null; }
+}
+
+// 「プリント番号」の欄にコードが入ったら、その設定を画面にもどす（出力・解答の位置・課題名はそのまま）
+let appliedCode = "";
+function applyCode(cfg) {
+  dates.clear(); cfg.dates.forEach((k) => dates.add(k));
+  perDay = {};
+  cfg.dates.forEach((k, i) => { if (cfg.per_day[i]) perDay[k] = { units: [...cfg.per_day[i].units], count: cfg.per_day[i].count }; });
+  common = new Set(cfg.common); save();
+  target = "common";
+  setCount(cfg.count);
+  $("terms").checked = cfg.terms > 0; if (cfg.terms) setTermsN(cfg.terms);
+  $("sections").checked = cfg.sections; $("ordered").checked = cfg.ordered; $("guide").checked = cfg.guide;
+  if (cfg.dates.length) { calFrom = new Date(cfg.dates[0] + "T00:00"); calScrollTo = cfg.dates[0]; calBuilt = false; }
+  const first = cfg.common[0] || (cfg.per_day.find((d) => d) || { units: [] }).units[0];
+  const g = first && UNITS.find((x) => x.cats.some((c) => c.units.some(([k]) => k === first)));
+  if (g) { grade = g.grade; store.set("grade", grade); }
+  const s = {}; FIELDS.forEach((k) => (s[k] = $(k).value)); CHECKS.forEach((k) => (s[k] = $(k).checked)); store.set("settings", s);
+  syncShuffle();
+  renderDates();
+}
+function seedInput() {
+  const v = $("seed").value.trim();
+  const cfg = decodeCode(v);
+  $("seed").classList.toggle("bad", !!v && !cfg && !/^\d{1,6}$/.test(v));
+  if (!cfg) appliedCode = "";  // 消したあとに同じ番号を入れ直したときも、もう一度呼び出す
+  if (cfg && v !== appliedCode) {
+    appliedCode = v;
+    applyCode(cfg);
+    setStatus("プリントを呼び出しました。出力（解答をつけるか）は自由に変えられます。");
+  }
+  schedule();
+}
+$("seed").addEventListener("input", seedInput);
+
+// ---------- PDF ----------
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.js", document.baseURI).href;
+let py = null, lastPdf = null, lastName = "", downloads = null, gothicLoaded = false;
+const inClaude = !!(window.claude && window.claude.use);
+const FONTS = ["KleeOne-SemiBold.ttf", "KaTeX_Main-Regular.ttf", "KaTeX_Math-Italic.ttf", "KaTeX_Size4-Regular.ttf", "KaTeX_AMS-Regular.ttf", "NotoSansJP-Bold-mark.ttf"];
+const setStatus = (text, err = false) => { const s = $("status"); s.textContent = text; s.classList.toggle("err", err); };
+// 「作る」ボタンの表示：loading（準備中）・busy（作成中）・done（できました）・idle（作る）
+let makeTimer = null;
+function setMake(state) {
+  const b = $("make");
+  clearTimeout(makeTimer);
+  b.classList.remove("loading", "busy", "done");
+  if (state !== "idle") b.classList.add(state);
+  b.querySelector(".lbl").textContent = { loading: "準備中", busy: "作成中", done: "✓ できました", idle: "作る" }[state];
+  const sv = $("save");
+  if (state === "busy") { sv.disabled = true; sv.classList.remove("ready"); }
+  if (state === "done") {
+    b.dataset.made = String((+b.dataset.made || 0) + 1);  // できた回数（動作の確かめ用）
+    if (!sv.hidden) { sv.disabled = false; sv.classList.add("ready"); }
+    makeTimer = setTimeout(() => setMake("idle"), 2000);
+  }
+}
+
+const BUNDLE = "bundle-b48f7afdb8.b64.txt";
+const PAGE_V = "bdab3cf339";  // ページの版（中身が変わるたびに変わる）
+// ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
+async function newerPage() {
+  try {
+    const res = await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return false;
+    const m = (await res.text()).match(/const PAGE_V = "([0-9a-f]{10})"/);
+    if (m && m[1] !== PAGE_V && !location.search.includes(m[1])) {
+      location.replace(location.pathname + "?v=" + m[1]);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+async function boot() {
+  if (await newerPage()) return;
+  try {
+    const b64 = async (url) => {
+      const res = await fetch(url, { cache: "no-cache" });
+      if (!res.ok) throw new Error(url + " " + res.status);
+      const bin = atob((await res.text()).trim());
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    };
+    const bin = async (url) => { const res = await fetch(url, { cache: "no-cache" }); if (!res.ok) throw new Error(url + " " + res.status); return new Uint8Array(await res.arrayBuffer()); };
+    const [stdlib, buf, ...fonts] = await Promise.all([b64("pyodide/python_stdlib.b64.txt"), b64("py/" + BUNDLE), ...FONTS.map((f) => bin("fonts/" + f))]);
+    const stdLibURL = URL.createObjectURL(new Blob([stdlib], { type: "application/zip" }));
+    py = await loadPyodide({ indexURL: new URL("pyodide/", document.baseURI).href, stdLibURL });
+    py.unpackArchive(buf, "zip", { extractDir: "/app" });
+    py.FS.mkdirTree("/app/worksheets/fonts");
+    FONTS.forEach((f, i) => py.FS.writeFile("/app/worksheets/fonts/" + f, fonts[i]));
+    py.runPython(`
+import sys, json, datetime as dt
+sys.path.insert(0, "/app")
+from worksheets.sheets import make_days
+from worksheets.pdf import build_pdf
+
+def make(cfg):
+    c = json.loads(cfg)
+    ds = [dt.date.fromisoformat(d) for d in c["dates"]]
+    days = make_days(c["units"], int(c["count"]), int(c["seed"]), ds, shuffle=c["shuffle"], per_day=c["per_day"], terms=c["terms"], ordered=c.get("ordered", False))
+    if c.get("code"):  # 左下の No. には、呼び出しコード（何日分かあるときは何日目か）を書く
+        for i, d in enumerate(days):
+            d["serial"] = c["code"] + (f"（{i + 1}日目）" if len(days) > 1 else "")
+    return build_pdf(days, title=c["title"], spacing=c["spacing"], output=c["output"],
+                     answers_last=c["answers_last"], sections=c["sections"], guide=c.get("guide", False))
+`);
+    $("make").disabled = false;
+    setMake("idle");
+    try { sessionStorage.removeItem("mp-reload"); } catch {}
+    setStatus("");
+    run(true);
+  } catch (e) {
+    console.error(e);
+    // 古いページがブラウザに残っていて、新しいファイルが見つからないときは、1回だけ最新のページを読み直す
+    let retried = false;
+    try { retried = sessionStorage.getItem("mp-reload") === "1"; } catch {}
+    if (/ 404$/.test(String(e.message || "")) && !retried) {
+      try { sessionStorage.setItem("mp-reload", "1"); } catch {}
+      location.replace(location.pathname + "?v=" + Date.now());
+      return;
+    }
+    setMake("idle");
+    setStatus("起動できませんでした。ページを再読み込みしてください。（" + String(e.message || e).trim().split("\n").pop().slice(0, 120) + "）", true);
+  }
+}
+
+// 変更のたびにプレビューを作り直す（連続した変更はまとめ、作成中の変更は終わってからすぐ反映）
+let busy = false, again = false, againFresh = false, curSeed = null, timer = null;
+function schedule() {
+  if (!py) return;
+  $("pages").classList.add("stale");
+  setStatus("");
+  setMake("busy");
+  clearTimeout(timer);
+  timer = setTimeout(() => run(false), 250);
+}
+async function run(fresh) {
+  if (!py) return;
+  clearTimeout(timer);
+  if (busy) { again = true; againFresh = againFresh || fresh; return; }
+  busy = true;
+  try { await make(fresh); }
+  finally {
+    busy = false;
+    if (again) { const f = againFresh; again = false; againFresh = false; run(f); }
+  }
+}
+
+async function make(fresh = true) {
+  const done = () => { $("pages").classList.remove("stale"); if ($("make").classList.contains("busy")) setMake("idle"); };
+  const list = [...dates].sort();
+  const per_day = list.map((k) => (list.length > 1 && perDay[k] ? { units: [...perDay[k].units], count: perDay[k].count } : null));
+  const empty = list.find((k, i) => per_day[i] && !per_day[i].units.length);
+  if (empty) { done(); setStatus(`${short(empty)} の単元を選んでください。`, true); return; }
+  const needCommon = !list.length || per_day.some((d) => !d);
+  if (needCommon && !common.size) { done(); setStatus("単元を1つ以上選んでください。", true); return; }
+  const count = parseInt($("count").value, 10);
+  if (!(count >= 1 && count <= 100)) { done(); setStatus("問題数は 1〜100 で入力してください。", true); return; }
+  const termsN = parseInt($("termsN").value, 10);
+  if ($("terms").checked && !(termsN >= 1 && termsN <= 100)) { done(); setStatus("用語の問題数は 1〜100 で入力してください。", true); return; }
+  const title = $("title").value.trim() || "計算プリント";
+  // 「プリント番号」の欄：呼び出しコードならその種、6けたまでの数（前の番号）ならその数、空欄なら毎回ちがう種
+  const seedText = $("seed").value.trim();
+  const fromCode = decodeCode(seedText);
+  const seedIn = fromCode ? fromCode.seed : /^\d{1,6}$/.test(seedText) ? parseInt(seedText, 10) : NaN;
+  const seed = seedIn >= 1 && seedIn <= 999999 ? seedIn : (fresh || curSeed === null ? 1 + Math.floor(Math.random() * 65535) : curSeed);
+  curSeed = seed;
+  const output = $("output").value;
+  const sections = $("sections").checked;
+  const cfg = { units: common.size ? [...common] : per_day.find((d) => d).units, count, seed, dates: list, per_day,
+    shuffle: false, ordered: $("ordered").checked, sections, terms: $("terms").checked ? termsN : 0, guide: $("guide").checked, title, spacing: "normal", output, answers_last: $("order").value === "last" };
+  // 呼び出しコード（種が 65535 より大きい前の番号のときは作れないので、前と同じ6けたの番号を書く）
+  cfg.code = seed <= 65535 ? encodeCode({ ...cfg, common: [...common] }) : "";
+  setStatus("");
+  setMake("busy");
+  await new Promise((r) => setTimeout(r, 30));
+  if (cfg.guide && !gothicLoaded) {  // 説明の重要語句に使うゴシック体は、説明を入れるときだけ読み込む
+    try {
+      const res = await fetch("fonts/ipag.ttf");
+      if (res.ok) { py.FS.writeFile("/app/worksheets/fonts/ipag.ttf", new Uint8Array(await res.arrayBuffer())); gothicLoaded = true; }
+    } catch (e) { console.warn(e); }
+  }
+  try {
+    const fn = py.globals.get("make");
+    const res = fn(JSON.stringify(cfg));
+    lastPdf = res.toJs(); res.destroy(); fn.destroy();
+    const suffix = { both: "", problems: "_問題", answers: "_解答" }[output];
+    const span = list.length ? "_" + list[0].replaceAll("-", "") + (list.length > 1 ? "-" + list[list.length - 1].replaceAll("-", "") : "") : "";
+    lastName = `${title}${suffix}${span}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
+    await render(lastPdf, fresh);
+    if (again) return;  // さらに新しい変更がある
+    setStatus("");
+    $("pinfo").textContent += cfg.code ? `　No.${cfg.code}（この番号で同じプリントを呼び出せます）` : `　No.${String(seed).padStart(6, "0")}（同じ番号で同じ問題を作れます）`;
+    if (!inClaude || downloads) { $("save").hidden = false; $("save").disabled = false; }
+    setMake("done");
+  } catch (e) {
+    console.error(e);
+    setStatus("作成できませんでした: " + String(e.message || e).split("\n").slice(-2).join(" "), true);
+  } finally {
+    done();
+  }
+}
+
+async function render(bytes, toTop = true) {
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const box = $("pages");
+  const keep = box.scrollTop;
+  const canvases = [];
+  const width = Math.max(300, box.clientWidth - 24);
+  const max = Math.min(doc.numPages, 40);
+  for (let i = 1; i <= max; i++) {
+    const page = await doc.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: (width / base.width) * Math.min(window.devicePixelRatio || 1, 2) });
+    const cv = el("canvas", { width: vp.width, height: vp.height });
+    cv.setAttribute("aria-label", `${i}ページ目`);
+    await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    canvases.push(cv);
+    // 最初の2ページができたらすぐ差しかえ、残りは後から足す
+    if (i === Math.min(2, max)) { box.replaceChildren(...canvases); box.scrollTop = toTop ? 0 : keep; }
+    else if (i > 2) box.append(cv);
+    if (again) break;
+  }
+  if (!toTop) box.scrollTop = keep;
+  $("pinfo").textContent = doc.numPages > max ? `${doc.numPages} ページ（最初の${max}ページを表示）` : `${doc.numPages} ページ`;
+}
+
+$("make").addEventListener("click", () => run(true));
+$("save").addEventListener("click", async () => {
+  if (!lastPdf) return;
+  const blob = new Blob([lastPdf], { type: "application/pdf" });
+  if (inClaude) {
+    if (!downloads) return;
+    try { await downloads.save({ filename: lastName, data: blob }); setStatus("ダウンロードしました"); }
+    catch (e) {
+      if (e && e.code === "declined") setStatus("ダウンロードをキャンセルしました");
+      else if (e && e.code === "rate_limited") setStatus("少し待ってからもう一度押してください", true);
+      else { setStatus("この画面ではダウンロードできません", true); $("save").hidden = true; }
+    }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: lastName });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+
+if (inClaude) {
+  (async () => {
+    try { downloads = await window.claude.use("downloads"); } catch { downloads = null; }
+    if (downloads && lastPdf) { $("save").hidden = false; $("save").disabled = false; $("save").classList.add("ready"); }
+  })();
+}
+
+// iPad には数字だけのキーボードがないので、数字の欄ではページの中の数字パッドを出す
+(function numpad() {
+  const ua = navigator.userAgent;
+  const isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (!isIPad) return;
+  const pad = $("numpad");
+  let cur = null, fresh = false;
+  const inputs = Array.from(document.querySelectorAll('input[inputmode="numeric"]'));
+  inputs.forEach((el) => {
+    el.setAttribute("inputmode", "none");  // ふつうのキーボードは出さない（外付けキーボードはそのまま使える）
+    el.addEventListener("focus", () => { cur = el; fresh = true; pad.hidden = false; document.body.style.paddingBottom = pad.offsetHeight + 12 + "px"; setTimeout(() => {  // 入力欄が数字パッドに隠れないように、ページを上にずらす
+      const r = el.getBoundingClientRect(), limit = window.innerHeight - pad.offsetHeight - 24;
+      if (r.bottom > limit) window.scrollBy({ top: r.bottom - limit, behavior: "smooth" });
+      else if (r.top < 8) window.scrollBy({ top: r.top - 24, behavior: "smooth" });
+    }, 30); });
+    el.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== cur) { pad.hidden = true; document.body.style.paddingBottom = ""; cur = null; } }, 0); });
+  });
+  pad.addEventListener("pointerdown", (e) => e.preventDefault());  // パッドを押しても入力欄からフォーカスを外さない
+  pad.addEventListener("mousedown", (e) => e.preventDefault());
+  pad.addEventListener("click", (e) => {
+    const k = e.target.closest("button")?.dataset.k;
+    if (!k || !cur) return;
+    if (k === "done") { cur.blur(); return; }
+    const maxLen = String(cur.max || "999999").length;
+    let v = cur.value;
+    if (k === "del") v = fresh ? "" : v.slice(0, -1);
+    else v = (fresh ? "" : v) + k;
+    v = v.replace(/^0+(?=\d)/, "").slice(0, maxLen);
+    fresh = false;
+    cur.value = v;
+    cur.dispatchEvent(new Event("input", { bubbles: true }));
+    cur.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+})();
+// 画面を拡大・縮小しないように固定する（iPhone・iPad の Safari は、ページの設定だけでは 2本指の拡大を止められない）
+(function lockZoom() {
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  const opt = { passive: false, capture: true };
+  ["gesturestart", "gesturechange", "gestureend"].forEach((t) => { window.addEventListener(t, stop, opt); document.addEventListener(t, stop, opt); });
+  // 2本目の指が置かれた時点で止める（とちゅうからでは止まらないことがある）
+  window.addEventListener("touchstart", (e) => { if (e.touches.length > 1) stop(e); }, opt);
+  window.addEventListener("touchmove", (e) => { if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, opt);
+  // それでも拡大されてしまったら、指をはなしたあとで元の大きさにもどす
+  // （iPhone の Safari は、見えにくい人のために拡大をいつでもできるようにしているので、完全には止められない）
+  const meta = document.querySelector('meta[name="viewport"]'), base = meta.content, vv = window.visualViewport;
+  let timer = 0;
+  const reset = () => {
+    if (!vv || vv.scale <= 1.01) return;
+    meta.content = base.replace("initial-scale=1", "initial-scale=1.0001");
+    setTimeout(() => { meta.content = base; }, 60);
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(reset, 250); };
+  if (vv) vv.addEventListener("resize", later);
+  window.addEventListener("touchend", (e) => { if (!e.touches.length) later(); }, opt);
+  // 入力欄から出たとき（キーボードを閉じたとき）も、拡大されていたら元にもどす
+  document.addEventListener("focusout", later, true);
+  // パソコンの Ctrl（⌘）+ ホイール・Ctrl（⌘）+ ＋／－／0 での拡大も止める
+  window.addEventListener("wheel", (e) => { if (e.ctrlKey || e.metaKey) stop(e); }, opt);
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0", ";", "_"].includes(e.key)) stop(e);
+  }, opt);
+  // すばやい2回タップでの拡大も止める（入力欄・ボタンの操作はそのまま）
+  let last = 0;
+  window.addEventListener("touchend", (e) => {
+    const now = Date.now();
+    if (now - last < 350 && !e.target.closest("input, textarea, select, button, label, a")) stop(e);
+    last = now;
+  }, opt);
+})();
+boot();
+</script>
+
+</body>
+</html>
