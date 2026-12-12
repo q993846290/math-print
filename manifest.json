@@ -4,22 +4,5 @@
  "start_url": "./",
  "display": "browser",
  "background_color": "#ffffff",
- "theme_color": "#ffffff",
- "icons": [
-  {
-   "src": "apple-touch-icon.png?v=4",
-   "sizes": "180x180",
-   "type": "image/png"
-  },
-  {
-   "src": "icon-512.png?v=4",
-   "sizes": "512x512",
-   "type": "image/png"
-  },
-  {
-   "src": "icon.svg?v=4",
-   "sizes": "any",
-   "type": "image/svg+xml"
-  }
- ]
+ "theme_color": "#ffffff"
 }
