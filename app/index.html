@@ -145,15 +145,15 @@ legend .link { font-size: .72rem; letter-spacing: 0; }
 @media (hover: hover) { .unit:hover input:not(:checked) { border-color: var(--ink); } }
 /* 「すべて外す」：単元を選んでいるときだけ、一覧の下の右はしに枠つきボタンを出す（線や選んだ数の表示はなし） */
 /* 中学：章ごとにまとめる。章をタップすると単元が出て、チェックした単元の下に「問題の種類」が出る */
-.chap { border-bottom: 1px solid var(--rule); }
-.chap:first-child { border-top: 1px solid var(--rule); }
-.chap-h { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 2px; border: 0; background: none; color: var(--ink); font-weight: 700; font-size: .98rem; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.chap-h .nm { flex: 1; }
+.chap { border: 1.5px solid var(--rule); border-radius: 12px; margin-bottom: 10px; }
+.chap.open { border-color: var(--ink); }
+.chap-h { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; border: 0; background: none; color: var(--ink); font-weight: 700; font-size: .98rem; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chap-h .tx { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chap-h .sub { font-size: .74rem; font-weight: 500; color: var(--faint); margin-top: 1px; }
 .chap-h .cnt { font-size: .72rem; min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
 .chap-h .ar { width: 9px; height: 9px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 6px 4px; transition: transform .15s; }
 .chap.open .chap-h .ar { transform: rotate(-135deg); margin-bottom: -3px; }
-.chap-b { padding: 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
-.chap-all { align-self: flex-start; border: 0; background: none; padding: 2px 0 4px; color: var(--sub); font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.chap-b { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 4px; }
 .chap-b .unit { padding: 5px 0; }
 .tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px 28px; }
 .tchip { border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 11px; font-size: .78rem; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -570,7 +570,8 @@ function renderChapters() {
   CHAPTERS[grade].forEach(([cn, ks], ci) => { const id = grade + ci; if (!openCh.has("seen" + id)) { openCh.add("seen" + id); if (ks.some((k) => sel.has(k))) openCh.add(id); } });
   $("cats").replaceChildren(...CHAPTERS[grade].map(([cn, ks], ci) => {
     const id = grade + ci, on = ks.filter((k) => sel.has(k)).length, isOpen = openCh.has(id);
-    const head = el("button", { type: "button", className: "chap-h" }, el("span", { className: "nm", textContent: cn }));
+    const head = el("button", { type: "button", className: "chap-h" },
+      el("span", { className: "tx" }, el("span", { className: "nm", textContent: cn }), el("span", { className: "sub", textContent: ks.length + "単元" })));
     if (on) head.append(el("span", { className: "cnt", textContent: on }));
     head.append(el("span", { className: "ar" }));
     head.setAttribute("aria-expanded", isOpen ? "true" : "false");
@@ -578,10 +579,6 @@ function renderChapters() {
     const box = el("div", { className: "chap" + (isOpen ? " open" : "") }, head);
     if (!isOpen) return box;
     const body = el("div", { className: "chap-b" });
-    const all = ks.every((k) => sel.has(k));
-    body.append(el("button", { type: "button", className: "chap-all", textContent: all ? "この章を外す" : "この章をぜんぶ選ぶ", onclick: () => {
-      const s = currentSet(); ks.forEach((k) => { if (all) { s.delete(k); delete excl[k]; } else s.add(k); }); saveExcl(); writeSet(s); renderUnits();
-    } }));
     ks.forEach((key) => {
       const cb = el("input", { type: "checkbox", id: "u_" + key, checked: sel.has(key) });
       cb.addEventListener("change", () => toggleUnit(key, cb.checked));
@@ -836,7 +833,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-feddbfdd0c.b64.txt";
-const PAGE_V = "d4c68f3b00";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "f4ec5ce96a";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
