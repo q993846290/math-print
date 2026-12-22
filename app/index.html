@@ -144,6 +144,28 @@ legend .link { font-size: .72rem; letter-spacing: 0; }
 .unit input:checked::after { content: ""; width: 5px; height: 9px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 @media (hover: hover) { .unit:hover input:not(:checked) { border-color: var(--ink); } }
 /* 「すべて外す」：単元を選んでいるときだけ、一覧の下の右はしに枠つきボタンを出す（線や選んだ数の表示はなし） */
+/* 中学：章ごとにまとめる。章をタップすると単元が出て、チェックした単元の下に「問題の種類」が出る */
+.chap { border-bottom: 1px solid var(--rule); }
+.chap:first-child { border-top: 1px solid var(--rule); }
+.chap-h { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 2px; border: 0; background: none; color: var(--ink); font-weight: 700; font-size: .98rem; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chap-h .nm { flex: 1; }
+.chap-h .cnt { font-size: .72rem; min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.chap-h .ar { width: 9px; height: 9px; border: solid var(--faint); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 6px 4px; transition: transform .15s; }
+.chap.open .chap-h .ar { transform: rotate(-135deg); margin-bottom: -3px; }
+.chap-b { padding: 0 2px 12px; display: flex; flex-direction: column; gap: 4px; }
+.chap-all { align-self: flex-start; border: 0; background: none; padding: 2px 0 4px; color: var(--sub); font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.chap-b .unit { padding: 5px 0; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px 28px; }
+.tchip { border: 1.5px solid var(--ink); background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 11px; font-size: .78rem; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tchip.off { background: var(--bg); color: var(--faint); border-color: var(--line); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--line); }
+/* プレビュー：問題をタップすると、入れ替え・削除のボタンが出る */
+.pg { position: relative; }
+.pg .hit { position: absolute; border-radius: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .pg .hit:hover { background: rgba(0, 0, 0, .035); } }
+.pg .hit.on { outline: 2px solid var(--sat); outline-offset: 1px; background: rgba(31, 95, 191, .06); }
+.qbar { position: absolute; right: -2px; bottom: calc(100% + 6px); display: flex; gap: 6px; z-index: 2; }
+.qbar button { border: 0; border-radius: 8px; background: var(--sat); color: #fff; font-size: .82rem; font-weight: 700; padding: 7px 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); white-space: nowrap; }
+.qbar button.del { background: #fff; color: #222; border: 1px solid #bbb; }
 .chosen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 14px; font-size: .82rem; }
 .chosen:empty { display: none; }
 .sec[aria-labelledby="h-unit"] { border-bottom: 0; }
@@ -362,6 +384,8 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 <script src="pdf.min.js"></script>
 <script>
 const UNITS = [{"grade": "小学1年", "cats": [{"cat": "学校で習う順", "units": [["e1_add_nocarry", "たし算（くり上がりなし）"], ["e1_sub_noborrow", "ひき算（くり下がりなし）"], ["c1_compose", "20までの数の構成"], ["c1_clock", "時計の読み方（何時・何時半）"], ["c1_three", "3つの数の計算"], ["e1_add_carry", "たし算（くり上がりあり）"], ["e1_sub_borrow", "ひき算（くり下がりあり）"], ["c1_shapes", "かたち（さんかく・しかく・つみ木）"], ["w1_word", "たし算・ひき算の文章題"], ["c1_numbers", "100までの数・数の順序と大小"], ["c1_tens", "何十のたし算・ひき算"], ["c1_kurabe", "ながさ・ひろさくらべ"]]}]}, {"grade": "小学2年", "cats": [{"cat": "学校で習う順", "units": [["c2_graph", "ひょうとグラフ"], ["e2_add2", "2けたのたし算"], ["e2_sub2", "2けたのひき算"], ["c2_length", "長さ・かさの単位（cm・mm・m・L・dL・mL）"], ["c2_place", "1000・10000までの数"], ["c2_time", "時刻と時間"], ["c2_vertical", "たし算・ひき算の筆算"], ["w2_addsub", "たし算・ひき算の文章題"], ["c2_shapes", "三角形と四角形（長方形・正方形・直角三角形）"], ["e2_kuku", "かけ算九九"], ["c2_mul_property", "かけ算の性質"], ["w2_mul", "かけ算の文章題"], ["c2_frac", "分数（2分の1・4分の1）"], ["c2_box", "はこの形"], ["c2_pattern", "数の並び方・規則性"]]}]}, {"grade": "小学3年", "cats": [{"cat": "学校で習う順", "units": [["e3_div_exact", "わり算（あまりなし）"], ["e3_add3", "3けたのたし算"], ["e3_sub3", "3けたのひき算"], ["c3_add4", "4けたのたし算・ひき算"], ["c3_units", "長さ・重さ・時間の単位（km・kg・t・秒）"], ["e3_div_rem", "わり算（あまりあり）"], ["w3_rem", "あまりのあるわり算の文章題"], ["c3_big", "大きな数（一万・十万・百万）"], ["e3_mul_x1", "かけ算（×1けた）"], ["c3_bargraph", "表とぼうグラフ"], ["c3_vertical_mul", "かけ算の筆算（2・3けた×1けた）"], ["c3_circle", "円の半径と直径"], ["c3_sphere", "球"], ["c3_dec1", "小数のたし算・ひき算（小数第1位）"], ["c3_frac_compare", "分数の大小"], ["c3_box", "□を使った式"], ["e3_mul_2x2", "かけ算（2けた×2けた）"], ["c3_triangles", "二等辺三角形・正三角形"], ["w3_word", "かけ算・わり算の文章題"]]}]}, {"grade": "小学4年", "cats": [{"cat": "学校で習う順", "units": [["c4_big", "大きな数（億・兆）"], ["c4_linegraph", "折れ線グラフ"], ["e4_div_3by1", "わり算（3けた÷1けた）"], ["c4_angle", "角の大きさ"], ["e4_dec_addsub", "小数のたし算・ひき算"], ["e4_div_by2", "わり算（÷2けた）"], ["c4_round", "概数・四捨五入"], ["e4_order", "計算のじゅんじょ（四則混合）"], ["c4_perp", "垂直と平行"], ["c4_quad", "平行四辺形・ひし形"], ["c4_box2", "□や△を使った式"], ["c4_change", "変わり方（ともなって変わる量）"], ["g4_rect", "長方形・正方形の面積とまわり"], ["c4_area_unit", "面積の単位（cm²・m²・a・ha・km²）"], ["c4_dec_muldiv", "小数のかけ算・わり算（×整数・÷整数）"], ["c4_mixed", "仮分数と帯分数"], ["c4_frac_same", "同分母分数のたし算・ひき算"], ["c4_cuboid", "直方体と立方体"], ["w4_word", "わり算・小数・何倍の文章題"]]}]}, {"grade": "小学5年", "cats": [{"cat": "学校で習う順", "units": [["c5_int_dec", "整数と小数のしくみ"], ["g5_volume", "体積"], ["c5_prop", "比例"], ["e5_dec_mul", "小数のかけ算"], ["e5_dec_div", "小数のわり算"], ["c5_congruent", "合同な図形"], ["g5_triangle_angle", "三角形の角"], ["c5_quad_angle", "四角形・多角形の角"], ["c5_evenodd", "偶数と奇数"], ["c5_divisors", "倍数と公倍数"], ["c5_gcd_lcm", "約数と公約数"], ["c5_frac_dec", "分数と小数・整数の関係"], ["e5_frac_addsub", "分数のたし算とひき算（約分・通分）"], ["c5_average", "平均"], ["c5_per_unit", "単位量あたりの大きさ"], ["c5_speed", "速さ"], ["g5_area", "面積（三角形・平行四辺形・台形・ひし形）"], ["c5_percent", "割合（百分率・歩合）"], ["c5_bandgraph", "割合のグラフ（帯グラフ・円グラフ）"], ["c5_change5", "変わり方（○と△の式）"], ["c5_regular", "円と正多角形"], ["c5_prism", "角柱と円柱"], ["w5_word", "小数・分数・割合の文章題"]]}]}, {"grade": "小学6年", "cats": [{"cat": "学校で習う順", "units": [["c6_symmetry", "対称な図形"], ["c6_letter", "文字を使った式"], ["e6_frac_muldiv", "分数のかけ算・わり算"], ["c6_mixed", "分数・小数・整数の混合計算"], ["c6_ratio", "比と比の値"], ["w6_ratio", "比の文章題"], ["c6_scale", "拡大図と縮図（縮尺）"], ["g6_circle", "円の面積・円周の長さ"], ["c6_prism_vol", "角柱・円柱の体積"], ["c6_approx", "およその面積・体積"], ["c6_proportion", "比例・反比例"], ["c6_cases", "起こり得る場合の数"], ["c6_dotplot", "ドットプロット"], ["c6_data", "代表値（平均値・中央値・最頻値）"], ["w6_word", "分数・比・速さの文章題"]]}]}, {"grade": "中学1年", "cats": [{"cat": "学校で習う順", "units": [["d1_signed", "正の数・負の数と量の表し方"], ["d1_abs", "絶対値と数の大小"], ["j1_int_addsub", "正の数・負の数の加法・減法"], ["j1_int_muldiv", "正の数・負の数の乗法・除法・累乗"], ["d1_mixed4", "四則の混じった計算"], ["d1_numset", "数の集合と四則計算"], ["d3_prime", "素因数分解"], ["d1_signed_use", "正の数・負の数の利用"], ["d1_expr", "文字式の表し方・数量の表し方"], ["d1_value", "式の値"], ["j1_letter", "1次式の計算"], ["j1_ineq", "関係を表す式（等式・不等式）"], ["d1_eq_sol", "方程式とその解・等式の性質"], ["j1_linear_eq", "1次方程式の解き方"], ["d1_eq_more", "かっこ・分数・小数を含む方程式"], ["d1_ratio", "比と比例式"], ["d1_word_eq", "方程式の利用（基本）"], ["w7_word", "方程式の利用（応用）"], ["d1_func_intro", "関数と変域"], ["d1_func", "比例・反比例の式"], ["d1_coord", "座標"], ["g1_prop_graph", "比例・反比例のグラフ"], ["d1_prop_use", "比例・反比例の利用"], ["h1_lines", "直線と図形"], ["h1_move", "図形の移動"], ["h1_construct", "基本の作図"], ["h1_circle", "円とおうぎ形の性質"], ["h1_sector", "おうぎ形の弧の長さと面積"], ["h1_solid_kind", "いろいろな立体"], ["h1_space", "空間内の平面と直線"], ["h1_view", "立体のいろいろな見方（回転体・投影図）"], ["d1_surface", "立体の表面積"], ["h1_solid", "立体の体積"], ["h1_sphere", "球の表面積と体積"], ["d1_freq", "度数分布表とヒストグラム"], ["d1_relfreq", "相対度数"], ["d1_rep", "代表値（平均値・中央値・最頻値）"], ["d1_prob1", "ことがらの起こりやすさ"], ["d1_approx", "近似値と有効数字"]]}]}, {"grade": "中学2年", "cats": [{"cat": "学校で習う順", "units": [["j2_terms", "単項式と多項式"], ["j2_poly", "多項式の計算"], ["j2_monomial", "単項式の乗法・除法"], ["j2_value", "式の値"], ["d2_explain", "式による説明"], ["j2_fig_expr", "図形への利用（文字式）"], ["d2_transform", "等式の変形"], ["j2_simul_sol", "連立方程式とその解"], ["j2_simul", "連立方程式の解き方（加減法・代入法）"], ["j2_simul_var", "いろいろな連立方程式"], ["d2_word_simul", "連立方程式の利用（基本）"], ["w8_word", "連立方程式の利用（応用）"], ["d2_linear", "1次関数と変化の割合"], ["g2_linear_graph", "1次関数のグラフと変域"], ["d2_lin_eq", "1次関数の式を求めること"], ["d2_eq_graph", "方程式とグラフ"], ["d2_lin_fig", "1次関数と図形"], ["d2_linear_use", "1次関数の利用"], ["h2_parallel", "平行線と角"], ["h2_polygon", "多角形の角"], ["h2_cong_prop", "合同な図形の性質と表し方"], ["h2_congruent", "三角形の合同条件"], ["h2_proof", "証明のすすめ方"], ["h2_isosceles", "二等辺三角形"], ["h2_right_cong", "直角三角形の合同"], ["h2_parallelogram", "平行四辺形の性質"], ["h2_pg_cond", "平行四辺形になるための条件・特別な平行四辺形"], ["h2_area_par", "平行線と面積"], ["d2_prob", "確率"], ["d2_quartile", "箱ひげ図とデータの活用"]]}]}, {"grade": "中学3年", "cats": [{"cat": "学校で習う順", "units": [["j3_polymono", "多項式と単項式の乗法・除法"], ["j3_expand", "多項式の乗法（式の展開）"], ["j3_formula", "乗法公式"], ["j3_expand_mix", "いろいろな式の展開"], ["j3_factor", "因数分解（共通因数・公式の利用）"], ["j3_factor_mix", "いろいろな因数分解"], ["j3_calc_use", "式の計算の利用"], ["j3_sqrt_mean", "平方根の意味"], ["j3_sqrt_order", "平方根の大小・有理数と無理数"], ["j3_sqrt", "根号をふくむ式の乗法・除法"], ["d3_rationalize", "分母の有理化と近似値"], ["j3_sqrt_int", "根号をふくむ数が自然数になる条件"], ["j3_sqrt_addsub", "根号をふくむ式の加法・減法"], ["j3_sqrt_mixed", "根号をふくむ式のいろいろな計算"], ["j3_sqrt_part", "平方根の整数部分と小数部分"], ["j3_quad_def", "2次方程式とその解"], ["j3_quad_sqrt", "2次方程式（平方根の考えで解く）"], ["d3_quad_more", "2次方程式（解の公式）"], ["j3_quad", "2次方程式（因数分解で解く）"], ["j3_quad_mix", "いろいろな2次方程式"], ["j3_quad_coef", "2次方程式の解と係数"], ["w9_word", "2次方程式の利用（数の問題）"], ["j3_quad_fig", "2次方程式の利用（図形・動点）"], ["d3_ax2", "関数 y=ax²"], ["g3_ax2_graph", "関数 y=ax² のグラフ"], ["d3_ax2_range", "関数 y=ax² の変域"], ["d3_ax2_rate", "関数 y=ax² の変化の割合"], ["d3_ax2_use", "関数 y=ax² の利用"], ["d3_parab_line", "放物線と直線"], ["d3_step", "いろいろな関数"], ["h3_sim_basic", "相似な図形の性質"], ["h3_similar", "三角形の相似条件"], ["h3_sim_use", "相似の利用"], ["h3_ratio", "三角形と比・平行線と線分の比"], ["h3_midpoint", "中点連結定理"], ["d3_similar", "相似な図形の面積比・体積比"], ["d3_inscribed", "円周角の定理"], ["d3_inscribed2", "円周角の定理の逆・円と相似"], ["h3_pythagoras", "三平方の定理とその逆"], ["h3_pyth_use", "三平方の定理の利用（平面図形）"], ["h3_pyth_solid", "三平方の定理の利用（空間図形）"], ["d3_census", "全数調査と標本調査"], ["d3_sample", "標本調査の利用"]]}]}];
+const CHAPTERS = {"中学1年":[["正の数・負の数",["d1_signed","d1_abs","j1_int_addsub","j1_int_muldiv","d1_mixed4","d1_numset","d3_prime","d1_signed_use"]],["文字と式",["d1_expr","d1_value","j1_letter","j1_ineq"]],["1次方程式",["d1_eq_sol","j1_linear_eq","d1_eq_more","d1_ratio","d1_word_eq","w7_word"]],["比例と反比例",["d1_func_intro","d1_func","d1_coord","g1_prop_graph","d1_prop_use"]],["平面図形",["h1_lines","h1_move","h1_construct","h1_circle","h1_sector"]],["空間図形",["h1_solid_kind","h1_space","h1_view","d1_surface","h1_solid","h1_sphere"]],["データの活用",["d1_freq","d1_relfreq","d1_rep","d1_prob1","d1_approx"]]],"中学2年":[["式の計算",["j2_terms","j2_poly","j2_monomial","j2_value","d2_explain","j2_fig_expr","d2_transform"]],["連立方程式",["j2_simul_sol","j2_simul","j2_simul_var","d2_word_simul","w8_word"]],["1次関数",["d2_linear","g2_linear_graph","d2_lin_eq","d2_eq_graph","d2_lin_fig","d2_linear_use"]],["平行と合同",["h2_parallel","h2_polygon","h2_cong_prop","h2_congruent","h2_proof"]],["三角形と四角形",["h2_isosceles","h2_right_cong","h2_parallelogram","h2_pg_cond","h2_area_par"]],["確率・データの活用",["d2_prob","d2_quartile"]]],"中学3年":[["式の展開と因数分解",["j3_polymono","j3_expand","j3_formula","j3_expand_mix","j3_factor","j3_factor_mix","j3_calc_use"]],["平方根",["j3_sqrt_mean","j3_sqrt_order","j3_sqrt","d3_rationalize","j3_sqrt_int","j3_sqrt_addsub","j3_sqrt_mixed","j3_sqrt_part"]],["2次方程式",["j3_quad_def","j3_quad_sqrt","d3_quad_more","j3_quad","j3_quad_mix","j3_quad_coef","w9_word","j3_quad_fig"]],["関数 y=ax²",["d3_ax2","g3_ax2_graph","d3_ax2_range","d3_ax2_rate","d3_ax2_use","d3_parab_line","d3_step"]],["相似な図形",["h3_sim_basic","h3_similar","h3_sim_use","h3_ratio","h3_midpoint","d3_similar"]],["円周角の定理",["d3_inscribed","d3_inscribed2"]],["三平方の定理",["h3_pythagoras","h3_pyth_use","h3_pyth_solid"]],["標本調査",["d3_census","d3_sample"]]]};
+const TYPES = {"j2_terms":["項と係数","次数","単項式と多項式に分ける"],"j2_poly":["同類項をまとめる","多項式の加法・減法","数×多項式の計算","分数をふくむ計算"],"j2_monomial":["単項式の乗法","単項式の除法","乗法と除法の混じった計算"],"j2_value":["式の値","A・B の式で表す"],"d2_explain":["説明の穴うめ","説明を書く"],"j2_fig_expr":["面積・体積は何倍か","円周の長さ"],"d2_transform":["公式の変形","〔　〕の文字について解く"],"j2_simul_sol":["解を選ぶ・確かめる","自然数の解","解から a・b を求める"],"j2_simul":["加減法","代入法"],"j2_simul_var":["かっこのある式","分数のある式","小数・大きい数のある式","A＝B＝C の形","解から a・b を求める"],"d2_word_simul":["代金","数の問題","個数・枚数"],"w8_word":["速さ","割合・増減","食塩水","数の問題"],"d2_linear":["1次関数かどうか・式に表す","変化の割合・増加量","傾きと切片・y の値"],"g2_linear_graph":["グラフをかく","グラフを読む・選ぶ","平行・右上がり","変域","軸との交点"],"d2_lin_eq":["傾き・切片・1点から","2点・表から","グラフから","平行な直線"],"d2_eq_graph":["方程式のグラフ","2直線の交点"],"d2_lin_fig":["三角形の面積","面積を2等分する直線"],"d2_linear_use":["料金・水温・ろうそく","グラフ（追いつく・出会う）","動く点","きまりを見つける"],"h2_parallel":["対頂角","平行線と角","三角形の角"],"h2_polygon":["内角の和","正多角形の角","外角の和","星形の角"],"h2_cong_prop":["記号 ≡ で表す","対応する辺・角","まわりの長さ","正しいものを選ぶ"],"h2_congruent":["合同条件を答える","合同な三角形を選ぶ","合同な組をア〜カから選ぶ","対応する辺の長さ"],"h2_proof":["仮定と結論","証明の穴うめ","証明を書く"],"h2_isosceles":["性質・角度","二等辺三角形かどうか","逆","証明"],"h2_right_cong":["合同といえるか","辺の長さ","証明"],"h2_parallelogram":["角・辺・対角線","証明"],"h2_pg_cond":["平行四辺形といえるか","特別な平行四辺形","証明"],"h2_area_par":["面積の等しい三角形","等積変形"],"d2_prob":["さいころ","カード・玉","くじ・選び方・じゃんけん","硬貨"],"d2_quartile":["四分位数・四分位範囲","箱ひげ図を読む","ことば"]};
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
 const store = {
@@ -529,9 +553,64 @@ function renderTabs() {
   }));
 }
 
+// ---------- 中学：章ごとにまとめ、チェックした単元の下に「問題の種類」を出す ----------
+// excl[単元] = 外した種類の番号。単元を外すと、その単元の種類はまた全部入りにもどる。
+let excl = store.get("excl", {});
+const saveExcl = () => store.set("excl", excl);
+const openCh = new Set();
+function toggleUnit(key, on) {
+  const s = currentSet();
+  if (on) s.add(key); else { s.delete(key); if (![...common].includes(key) && !Object.values(perDay).some((d) => d.units.includes(key))) delete excl[key]; }
+  saveExcl(); writeSet(s); renderUnits();
+}
+function renderChapters() {
+  const sel = currentSet();
+  const unitNm = Object.fromEntries(UNITS.find((x) => x.grade === grade).cats.flatMap((c) => c.units));
+  // 選んだ単元がある章は開いておく（はじめて表示したとき）
+  CHAPTERS[grade].forEach(([cn, ks], ci) => { const id = grade + ci; if (!openCh.has("seen" + id)) { openCh.add("seen" + id); if (ks.some((k) => sel.has(k))) openCh.add(id); } });
+  $("cats").replaceChildren(...CHAPTERS[grade].map(([cn, ks], ci) => {
+    const id = grade + ci, on = ks.filter((k) => sel.has(k)).length, isOpen = openCh.has(id);
+    const head = el("button", { type: "button", className: "chap-h" }, el("span", { className: "nm", textContent: cn }));
+    if (on) head.append(el("span", { className: "cnt", textContent: on }));
+    head.append(el("span", { className: "ar" }));
+    head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    head.addEventListener("click", () => { isOpen ? openCh.delete(id) : openCh.add(id); renderUnits(); });
+    const box = el("div", { className: "chap" + (isOpen ? " open" : "") }, head);
+    if (!isOpen) return box;
+    const body = el("div", { className: "chap-b" });
+    const all = ks.every((k) => sel.has(k));
+    body.append(el("button", { type: "button", className: "chap-all", textContent: all ? "この章を外す" : "この章をぜんぶ選ぶ", onclick: () => {
+      const s = currentSet(); ks.forEach((k) => { if (all) { s.delete(k); delete excl[k]; } else s.add(k); }); saveExcl(); writeSet(s); renderUnits();
+    } }));
+    ks.forEach((key) => {
+      const cb = el("input", { type: "checkbox", id: "u_" + key, checked: sel.has(key) });
+      cb.addEventListener("change", () => toggleUnit(key, cb.checked));
+      body.append(el("label", { className: "unit" }, cb, el("span", { textContent: unitNm[key] || key })));
+      const ts = TYPES[key];
+      if (sel.has(key) && ts && ts.length > 1) {
+        const off = new Set(excl[key] || []);
+        body.append(el("div", { className: "tchips" }, ...ts.map((tn, ti) => {
+          const b = el("button", { type: "button", className: "tchip" + (off.has(ti) ? " off" : ""), textContent: tn });
+          b.setAttribute("aria-pressed", off.has(ti) ? "false" : "true");
+          b.addEventListener("click", () => {
+            off.has(ti) ? off.delete(ti) : off.add(ti);
+            if (off.size >= ts.length) { toggleUnit(key, false); return; }  // 全部外したら、単元のチェックも外す
+            if (off.size) excl[key] = [...off].sort((a, b) => a - b); else delete excl[key];
+            saveExcl(); renderUnits(); schedule();
+          });
+          return b;
+        })));
+      }
+    });
+    box.append(body);
+    return box;
+  }));
+}
+
 function renderUnits() {
   renderTabs();
   const sel = currentSet();
+  if (CHAPTERS[grade]) { renderChapters(); renderChosen(); return; }
   $("cats").replaceChildren(...UNITS.find((x) => x.grade === grade).cats.map((c) => {
     const fs = el("fieldset", { className: "seq", ariaLabel: "単元" });
     c.units.forEach(([key, name], i) => {
@@ -548,7 +627,7 @@ function renderChosen() {
   const n = currentSet().size;
   const box = $("chosen");
   box.replaceChildren();
-  if (n) box.append(el("button", { type: "button", className: "clear", textContent: "すべて外す", onclick: () => { writeSet(new Set()); renderUnits(); } }));
+  if (n) box.append(el("button", { type: "button", className: "clear", textContent: "すべて外す", onclick: () => { if (target === "common") { excl = {}; saveExcl(); } writeSet(new Set()); renderUnits(); } }));
 }
 
 // ---------- 設定 ----------
@@ -638,7 +717,11 @@ function encodeCode(cfg) {
   const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
   const putVar = (v) => { do { const c = v & 7; v >>= 3; bits.push(v ? 1 : 0); put(c, 3); } while (v); };
   const putUnits = (us) => { const ids = us.map((k) => CODE_UNITS.indexOf(k)).filter((i) => i >= 0); put(ids.length, 7); ids.forEach((i) => put(i, 8)); };
-  put(1, 3);  // 版
+  // 外した問題の種類・入れ替えた問題があるときは版 2（ないときは今までと同じ番号）
+  const exs = Object.entries(cfg.exclude || {}).filter(([k, v]) => CODE_UNITS.indexOf(k) >= 0 && v.length);
+  const ovs = (cfg.overrides || []).filter((o) => o[0] < 32 && o[1] < 128);
+  const v2 = exs.length > 0 || ovs.length > 0;
+  put(v2 ? 2 : 1, 3);  // 版
   put(cfg.seed, 16); put(cfg.count, 7);
   put(cfg.sections ? 1 : 0, 1); put(cfg.ordered ? 1 : 0, 1); put(cfg.guide ? 1 : 0, 1);
   put(cfg.terms ? 1 : 0, 1); if (cfg.terms) put(cfg.terms, 7);
@@ -646,6 +729,12 @@ function encodeCode(cfg) {
   cfg.dates.forEach((k, i) => (i ? putVar(dayNo(k) - dayNo(cfg.dates[i - 1]) - 1) : put(dayNo(k), 13)));
   putUnits(cfg.common);
   if (cfg.dates.length > 1) cfg.per_day.forEach((d) => { put(d ? 1 : 0, 1); if (d) { putUnits(d.units); put(d.count || 0, 7); } });
+  if (v2) {
+    put(exs.length, 7);
+    exs.forEach(([k, v]) => { put(CODE_UNITS.indexOf(k), 8); put(v.reduce((m, i) => m | (1 << i), 0), 8); });
+    put(Math.min(ovs.length, 127), 7);
+    ovs.slice(0, 127).forEach(([d, sl, op, n]) => { put(d, 5); put(sl, 7); put(op === "del" ? 1 : 0, 1); if (op !== "del") put(Math.min(n, 63), 6); });
+  }
   put(codeCheck(bits), 8);
   while (bits.length % 5) bits.push(0);
   let out = "";
@@ -663,7 +752,8 @@ function decodeCode(text) {
   const getVar = () => { let v = 0, sh = 0, more; do { more = get(1); v |= get(3) << sh; sh += 3; } while (more && sh < 24); return v; };
   const getUnits = () => { const n = get(7), us = []; for (let i = 0; i < n; i++) { const k = CODE_UNITS[get(8)]; if (!k) throw 0; us.push(k); } return us; };
   try {
-    if (get(3) !== 1) return null;
+    const ver = get(3);
+    if (ver !== 1 && ver !== 2) return null;
     const cfg = { seed: get(16), count: get(7), sections: !!get(1), ordered: !!get(1), guide: !!get(1) };
     cfg.terms = get(1) ? get(7) : 0;
     const n = get(5);
@@ -672,6 +762,13 @@ function decodeCode(text) {
     cfg.common = getUnits();
     cfg.per_day = cfg.dates.map(() => null);
     if (n > 1) cfg.per_day = cfg.dates.map(() => (get(1) ? { units: getUnits(), count: get(7) || null } : null));
+    cfg.exclude = {}; cfg.overrides = [];
+    if (ver === 2) {
+      const ne = get(7);
+      for (let i = 0; i < ne; i++) { const k = CODE_UNITS[get(8)], m = get(8); if (!k) throw 0; cfg.exclude[k] = [0, 1, 2, 3, 4, 5, 6, 7].filter((b) => m & (1 << b)); }
+      const no = get(7);
+      for (let i = 0; i < no; i++) { const d = get(5), sl = get(7), del = get(1); cfg.overrides.push([d, sl, del ? "del" : "re", del ? 0 : get(6)]); }
+    }
     const body = bits.slice(0, p);
     if (get(8) !== codeCheck(body)) return null;
     if (bits.slice(p).some((b) => b) || bits.length - p >= 5) return null;  // 余分な文字がある
@@ -687,6 +784,8 @@ function applyCode(cfg) {
   perDay = {};
   cfg.dates.forEach((k, i) => { if (cfg.per_day[i]) perDay[k] = { units: [...cfg.per_day[i].units], count: cfg.per_day[i].count }; });
   common = new Set(cfg.common); save();
+  excl = cfg.exclude || {}; saveExcl();
+  ovrPending = cfg.overrides && cfg.overrides.length ? cfg.overrides : null;
   target = "common";
   setCount(cfg.count);
   $("terms").checked = cfg.terms > 0; if (cfg.terms) setTermsN(cfg.terms);
@@ -736,8 +835,8 @@ function setMake(state) {
   }
 }
 
-const BUNDLE = "bundle-875287d0ce.b64.txt";
-const PAGE_V = "ec9c7ce43a";  // ページの版（中身が変わるたびに変わる）
+const BUNDLE = "bundle-feddbfdd0c.b64.txt";
+const PAGE_V = "d4c68f3b00";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -774,12 +873,16 @@ async function boot() {
 import sys, json, datetime as dt
 sys.path.insert(0, "/app")
 from worksheets.sheets import make_days
-from worksheets.pdf import build_pdf
+from worksheets.pdf import build_pdf, PROBLEM_BOXES
+
+def boxes():
+    return json.dumps(PROBLEM_BOXES)
 
 def make(cfg):
     c = json.loads(cfg)
     ds = [dt.date.fromisoformat(d) for d in c["dates"]]
-    days = make_days(c["units"], int(c["count"]), int(c["seed"]), ds, shuffle=c["shuffle"], per_day=c["per_day"], terms=c["terms"], ordered=c.get("ordered", False))
+    days = make_days(c["units"], int(c["count"]), int(c["seed"]), ds, shuffle=c["shuffle"], per_day=c["per_day"], terms=c["terms"], ordered=c.get("ordered", False),
+                     exclude=c.get("exclude"), overrides=c.get("overrides"))
     if c.get("code"):  # 左下の No. には、呼び出しコード（何日分かあるときは何日目か）を書く
         for i, d in enumerate(days):
             d["serial"] = c["code"] + (f"（{i + 1}日目）" if len(days) > 1 else "")
@@ -808,6 +911,7 @@ def make(cfg):
 
 // 変更のたびにプレビューを作り直す（連続した変更はまとめ、作成中の変更は終わってからすぐ反映）
 let busy = false, again = false, againFresh = false, curSeed = null, timer = null;
+let ovr = [], ovrSig = "", ovrPending = null, lastBoxes = [];  // プレビューで入れ替え・削除した問題 [日, 問題, "re"|"del", 何回目]
 function schedule() {
   if (!py) return;
   $("pages").classList.add("stale");
@@ -851,6 +955,15 @@ async function make(fresh = true) {
   const sections = $("sections").checked;
   const cfg = { units: common.size ? [...common] : per_day.find((d) => d).units, count, seed, dates: list, per_day,
     shuffle: false, ordered: $("ordered").checked, sections, terms: $("terms").checked ? termsN : 0, guide: $("guide").checked, title, spacing: "normal", output, answers_last: $("order").value === "last" };
+  // 外した「問題の種類」は、出題する単元の分だけ渡す
+  const inUse = new Set([...cfg.units, ...per_day.flatMap((d) => (d ? d.units : []))]);
+  cfg.exclude = Object.fromEntries(Object.entries(excl).filter(([k, v]) => inUse.has(k) && v.length));
+  // プレビューで入れ替え・削除した問題は、ほかの設定が同じあいだだけ使う（単元や問題数、番号が変わったら消す）
+  const sig = JSON.stringify([cfg.units, count, seed, list, per_day, cfg.ordered, cfg.terms, cfg.exclude]);
+  if (ovrPending) { ovr = ovrPending; ovrPending = null; }
+  else if (sig !== ovrSig) ovr = [];
+  ovrSig = sig;
+  cfg.overrides = ovr;
   // 呼び出しコード（種が 65535 より大きい前の番号のときは作れないので、前と同じ6けたの番号を書く）
   cfg.code = seed <= 65535 ? encodeCode({ ...cfg, common: [...common] }) : "";
   setStatus("");
@@ -866,6 +979,7 @@ async function make(fresh = true) {
     const fn = py.globals.get("make");
     const res = fn(JSON.stringify(cfg));
     lastPdf = res.toJs(); res.destroy(); fn.destroy();
+    const bx = py.globals.get("boxes"); try { lastBoxes = JSON.parse(bx()); } catch { lastBoxes = []; } bx.destroy();
     const suffix = { both: "", problems: "_問題", answers: "_解答" }[output];
     const span = list.length ? "_" + list[0].replaceAll("-", "") + (list.length > 1 ? "-" + list[list.length - 1].replaceAll("-", "") : "") : "";
     lastName = `${title}${suffix}${span}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
@@ -897,15 +1011,56 @@ async function render(bytes, toTop = true) {
     const cv = el("canvas", { width: vp.width, height: vp.height });
     cv.setAttribute("aria-label", `${i}ページ目`);
     await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
-    canvases.push(cv);
+    canvases.push(pageBox(cv, i, base.width, base.height));
     // 最初の2ページができたらすぐ差しかえ、残りは後から足す
     if (i === Math.min(2, max)) { box.replaceChildren(...canvases); box.scrollTop = toTop ? 0 : keep; }
-    else if (i > 2) box.append(cv);
+    else if (i > 2) box.append(canvases[canvases.length - 1]);
     if (again) break;
   }
   if (!toTop) box.scrollTop = keep;
   $("pinfo").textContent = doc.numPages > max ? `${doc.numPages} ページ（最初の${max}ページを表示）` : `${doc.numPages} ページ`;
+  if (lastBoxes.length) $("pinfo").textContent += "　問題をタップすると、入れ替え・削除ができます";
 }
+
+// 問題の場所に、タップできる透明の枠をおく。タップすると「入れ替え」「削除」のボタンが出る
+let picked = null;  // いま選んでいる問題 "日-番号"
+function pageBox(cv, pg, W, H) {
+  const wrap = el("div", { className: "pg" }, cv);
+  for (const b of lastBoxes.filter((b) => b.pg === pg)) {
+    const id = b.d + "-" + b.s;
+    const hit = el("div", { className: "hit" + (picked === id ? " on" : "") });
+    Object.assign(hit.style, { left: (b.x - 4) / W * 100 + "%", top: (H - b.y - 2) / H * 100 + "%", width: (b.w + 8) / W * 100 + "%", height: (b.h + 2) / H * 100 + "%" });
+    hit.dataset.id = id;
+    hit.dataset.t = b.t ? "1" : "0";
+    hit.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (e.target.closest(".qbar")) return;
+      const was = picked === id;
+      $("pages").querySelectorAll(".hit.on").forEach((h) => { h.classList.remove("on"); h.replaceChildren(); });
+      picked = was ? null : id;
+      if (!was) { hit.classList.add("on"); hit.append(qbar(b)); }
+    });
+    if (picked === id) hit.append(qbar(b));
+    wrap.append(hit);
+  }
+  return wrap;
+}
+function qbar(b) {
+  const bar = el("div", { className: "qbar" });
+  const act = (op) => (e) => {
+    e.stopPropagation();
+    const n = ovr.filter((o) => o[0] === b.d && o[1] === b.s && o[2] === "re").length + 1;
+    ovr.push([b.d, b.s, op, op === "re" ? n : 0]);
+    ovrPending = ovr;  // 設定は変わっていないので、そのまま使う
+    if (op === "del") picked = null;
+    $("pages").classList.add("stale");
+    run(false);
+  };
+  if (!b.t) bar.append(el("button", { type: "button", textContent: "↻ 入れ替え", onclick: act("re") }));
+  bar.append(el("button", { type: "button", className: "del", textContent: "✕ 削除", onclick: act("del") }));
+  return bar;
+}
+$("pages").addEventListener("click", () => { if (picked) { picked = null; $("pages").querySelectorAll(".hit.on").forEach((h) => { h.classList.remove("on"); h.replaceChildren(); }); } });
 
 $("make").addEventListener("click", () => run(true));
 $("save").addEventListener("click", async () => {
