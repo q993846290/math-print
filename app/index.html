@@ -300,6 +300,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 /* プレビュー：作り直し中はうすく */
 .pages canvas { transition: opacity .15s; }
 .pages.stale canvas { opacity: .4; }
+#make.pending { box-shadow: 0 0 0 3px rgba(31, 95, 191, .35); }
 /* iPad 用の数字パッド（iPad には数字だけのキーボードがないため） */
 .numpad { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--bg); border-top: 1.5px solid var(--ink); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .numpad .np-keys { display: grid; grid-template-columns: repeat(3, 1fr) 1.4fr; gap: 8px; max-width: 560px; margin: 0 auto; }
@@ -841,7 +842,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-541dbd3cd1.b64.txt";
-const PAGE_V = "890907aa88";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "267780c649";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -914,22 +915,25 @@ def make(cfg):
   }
 }
 
-// 変更のたびにプレビューを作り直す（連続した変更はまとめ、作成中の変更は終わってからすぐ反映）
-let busy = false, again = false, againFresh = false, curSeed = null, timer = null;
+// 設定を変えても、すぐには作り直さない（作り直しのあいだ画面が止まって、ボタンの反応がおそくなるので）。
+// 「作る」を押したときに作る。設定を変えたあとの「作る」は同じ番号のまま、何も変えずに押した「作る」は新しい問題にする。
+let busy = false, again = false, againFresh = false, curSeed = null, timer = null, pending = false;
 let ovr = [], ovrSig = "", ovrPending = null, lastBoxes = [];  // プレビューで入れ替え・削除した問題 [日, 問題, "re"|"del", 何回目]
 function schedule() {
   if (!py) return;
+  pending = true;
   $("pages").classList.add("stale");
-  setStatus("");
-  setMake("busy");
-  clearTimeout(timer);
-  timer = setTimeout(() => run(false), 250);
+  $("make").classList.add("pending");
+  const sv = $("save"); sv.disabled = true; sv.classList.remove("ready");  // 前のプリントを保存しないように
+  setStatus("「作る」を押すと、変更がプリントに反映されます。");
 }
 async function run(fresh) {
   if (!py) return;
   clearTimeout(timer);
   if (busy) { again = true; againFresh = againFresh || fresh; return; }
   busy = true;
+  pending = false;
+  $("make").classList.remove("pending");
   try { await make(fresh); }
   finally {
     busy = false;
@@ -1067,7 +1071,7 @@ function qbar(b) {
 }
 $("pages").addEventListener("click", () => { if (picked) { picked = null; $("pages").querySelectorAll(".hit.on").forEach((h) => { h.classList.remove("on"); h.replaceChildren(); }); } });
 
-$("make").addEventListener("click", () => run(true));
+$("make").addEventListener("click", () => { setMake("busy"); setStatus(""); run(!pending); });
 $("save").addEventListener("click", async () => {
   if (!lastPdf) return;
   const blob = new Blob([lastPdf], { type: "application/pdf" });
