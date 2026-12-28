@@ -357,11 +357,11 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
       <div class="checks">
         <label class="check"><input id="sections" type="checkbox" checked>大問構成にする</label>
         <label class="check" title="選んだ単元を学習する順に、単元の中の問題も学習する順に並べます"><input id="ordered" type="checkbox">学習順に並べる</label>
-        <label class="check"><input id="guide" type="checkbox">単元の説明を入れる</label>
         <div class="check termrow">
           <label class="termlbl" for="terms"><input id="terms" type="checkbox" checked>用語の問題を入れる</label>
           <span class="termn"><select id="termsN" aria-label="1日の問題数のうち、用語の問題の数"></select></span>
         </div>
+        <label class="check"><input id="guide" type="checkbox">単元の説明を入れる</label>
       </div>
       </div>
     </section>
@@ -673,7 +673,15 @@ $("titleClear").addEventListener("click", () => {
 });
 titleX();  // 最初の表示
 // 課題名の候補：押すとその名前が入る。「＋ 追加」で、いまの課題名を候補に足す。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
-let titlePresets = store.get("titlePresets", ["天晴くん 宿題", "陽翔くん 宿題", "航基くん 宿題"]);  // はじめから入れておく候補（消すこともできる）
+let titlePresets = store.get("titlePresets", ["天晴くん 宿題", "陽翔くん 宿題", "航基くん 宿題", "芽吹くん 宿題"]);  // はじめから入れておく候補（消すこともできる）
+// あとから足した候補は、前から使っている人の候補にも1回だけ足す（消したあとは、また足さない）
+{
+  const added = store.get("titlePresetsAdded", []);
+  for (const v of ["芽吹くん 宿題"]) {
+    if (!added.includes(v)) { if (!titlePresets.includes(v)) titlePresets.push(v); added.push(v); }
+  }
+  store.set("titlePresets", titlePresets); store.set("titlePresetsAdded", added);
+}
 function renderPresets() {
   const box = $("presets"), cur = $("title").value.trim();
   const kids = titlePresets.map((v, i) => {
@@ -832,8 +840,8 @@ function setMake(state) {
   }
 }
 
-const BUNDLE = "bundle-32881322b5.b64.txt";
-const PAGE_V = "3b0df1fb05";  // ページの版（中身が変わるたびに変わる）
+const BUNDLE = "bundle-0eb7b36923.b64.txt";
+const PAGE_V = "51e6f5607f";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
