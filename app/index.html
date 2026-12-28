@@ -237,7 +237,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 .cal-head button { width: 34px; height: 34px; border: 1.5px solid var(--rule); border-radius: 8px; color: var(--ink); font-weight: 900; }
 @media (hover: hover) { .cal-head button:hover { border-color: var(--ink); background: var(--bg); } }
 .cal { max-width: none; gap: 4px; }
-.cal .dow { font-size: .78rem; font-weight: 900; color: var(--ink); padding: 4px 0 6px; border-bottom: 1.5px solid var(--rule); margin-bottom: 4px; }
+.cal .dow { font-size: .78rem; font-weight: 900; color: var(--ink); padding: 4px 0 6px; margin-bottom: 4px; }
 .cal .sun { color: var(--red); }
 .cal .sat { color: var(--sat); }
 .cal button { font-size: 1rem; font-weight: 700; color: var(--ink); border-radius: 8px; border: 1.5px solid transparent; }
@@ -258,12 +258,9 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
 /* 月の境目の線（階段の形）。t：上の横線、l：たての線、b：下の横線 */
 .cal .mcell { height: 26px; padding: 5px 0 0 6px; text-align: left; font-weight: 900; font-size: .9rem; line-height: 1.2; white-space: nowrap; overflow: visible; }
 .cal .mcell.t { border-top: 1.5px solid var(--faint); }
-/* 縦線は月の名前の欄と1日の欄の左の線を同じ列に引いて、つなぎ目が出ないようにする。曲がり角は丸く */
-.cal .mcell.l { border-left: 1.5px solid var(--faint); border-top-left-radius: 10px; }
+/* 縦線は月の名前の欄と1日の欄の左の線を同じ列に引いて、つなぎ目が出ないようにする。曲がり角は角ばらせる */
+.cal .mcell.l { border-left: 1.5px solid var(--faint); }
 .cal .dcell.l { border-left: 1.5px solid var(--faint); position: relative; }
-/* 下の曲がり角：角の外側を背景色でかくし、その上に丸い線を描く（内側は透明なので、選んだ日の黒い四角はかくれない） */
-.cal .dcell.l::before { content: ""; position: absolute; left: -10px; bottom: 0; width: 10px; height: 10px; pointer-events: none;
-  background: radial-gradient(10px circle at 0 0, transparent 8.2px, var(--faint) 8.7px, var(--faint) 9.6px, var(--bg) 10.1px); }
 .cal .dcell.b { border-bottom: 1.5px solid var(--faint); }
 .cal button.past, .cal button.past.sun, .cal button.past.sat { color: var(--rule); cursor: default; background: none; border-color: transparent; }
 .cal-wrap { position: relative; }
@@ -841,8 +838,8 @@ function setMake(state) {
   }
 }
 
-const BUNDLE = "bundle-5e292a165e.b64.txt";
-const PAGE_V = "5a9ba6664d";  // ページの版（中身が変わるたびに変わる）
+const BUNDLE = "bundle-bce5e7df6c.b64.txt";
+const PAGE_V = "6e1674eb19";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
