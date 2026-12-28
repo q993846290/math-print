@@ -352,6 +352,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
         <div class="field"><label for="seed">プリント番号（任意）</label><input id="seed" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40" placeholder="プリント左下の番号で呼び出し"></div>
       </div>
       <div class="checks">
+        <label class="check" title="1ページ目に、宿題の日（12月28日（月）など）を並べたページを入れます"><input id="cover" type="checkbox">1ページ目に宿題日の一覧を入れる</label>
         <label class="check"><input id="sections" type="checkbox" checked>大問構成にする</label>
         <label class="check" title="選んだ単元を学習する順に、単元の中の問題も学習する順に並べます"><input id="ordered" type="checkbox">学習順に並べる</label>
         <div class="check termrow">
@@ -645,7 +646,7 @@ function setCount(v) {
   sel.value = n;
 }
 const FIELDS = ["title", "count", "output", "order", "termsN"];
-const CHECKS = ["sections", "ordered", "terms", "guide"];
+const CHECKS = ["cover", "sections", "ordered", "terms", "guide"];
 const saved = store.get("settings", {});
 FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else if (f === "termsN") setTermsN(saved[f]); else $(f).value = saved[f]; } });
 CHECKS.forEach((f) => { if (saved[f] !== undefined) $(f).checked = !!saved[f]; });
@@ -837,8 +838,8 @@ function setMake(state) {
   }
 }
 
-const BUNDLE = "bundle-fa213d324b.b64.txt";
-const PAGE_V = "de648b936c";  // ページの版（中身が変わるたびに変わる）
+const BUNDLE = "bundle-18d6308e70.b64.txt";
+const PAGE_V = "68f621368b";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -889,7 +890,8 @@ def make(cfg):
         for i, d in enumerate(days):
             d["serial"] = c["code"] + (f"（{i + 1}日目）" if len(days) > 1 else "")
     return build_pdf(days, title=c["title"], spacing=c["spacing"], output=c["output"],
-                     answers_last=c["answers_last"], sections=c["sections"], guide=c.get("guide", False))
+                     answers_last=c["answers_last"], sections=c["sections"], guide=c.get("guide", False),
+                     cover=c.get("cover", False))
 `);
     $("make").disabled = false;
     setMake("idle");
@@ -958,7 +960,7 @@ async function make(fresh = true) {
   const output = $("output").value;
   const sections = $("sections").checked;
   const cfg = { units: common.size ? [...common] : per_day.find((d) => d).units, count, seed, dates: list, per_day,
-    shuffle: false, ordered: $("ordered").checked, sections, terms: $("terms").checked ? termsN : 0, guide: $("guide").checked, title, spacing: "normal", output, answers_last: $("order").value === "last" };
+    shuffle: false, ordered: $("ordered").checked, sections, terms: $("terms").checked ? termsN : 0, guide: $("guide").checked, cover: $("cover").checked, title, spacing: "normal", output, answers_last: $("order").value === "last" };
   // 外した「問題の種類」は、出題する単元の分だけ渡す
   const inUse = new Set([...cfg.units, ...per_day.flatMap((d) => (d ? d.units : []))]);
   cfg.exclude = Object.fromEntries(Object.entries(excl).filter(([k, v]) => inUse.has(k) && v.length));
