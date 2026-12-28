@@ -842,7 +842,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-541dbd3cd1.b64.txt";
-const PAGE_V = "267780c649";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "7e1643ed8f";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -922,8 +922,7 @@ let ovr = [], ovrSig = "", ovrPending = null, lastBoxes = [];  // プレビュ�
 function schedule() {
   if (!py) return;
   pending = true;
-  $("pages").classList.add("stale");
-  $("make").classList.add("pending");
+  $("make").classList.add("pending");  // プレビューはうすくしない（作り直しているように見えるので）
   const sv = $("save"); sv.disabled = true; sv.classList.remove("ready");  // 前のプリントを保存しないように
   setStatus("「作る」を押すと、変更がプリントに反映されます。");
 }
