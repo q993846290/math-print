@@ -344,7 +344,7 @@ details.more > summary { cursor: pointer; color: var(--sub); font-size: .85rem; 
       <h2 id="h-set">設定</h2>
       <div class="setbox">
       <div class="grid">
-        <div class="field wide"><label for="title">課題名</label><div class="clr"><input id="title" type="text" maxlength="40" value="計算プリント" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div><div class="presets" id="presets"></div></div>
+        <div class="field wide"><label for="title">課題名</label><div class="clr"><input id="title" type="text" maxlength="40" value="" placeholder="課題名を入力"><button type="button" class="clr-x" id="titleClear" aria-label="課題名を消す">×</button></div><div class="presets" id="presets"></div></div>
         <div class="field"><label for="count">1日の問題数</label><select id="count"></select></div>
         <div class="field"><label for="output">出力</label>
           <select id="output"><option value="both" selected>問題と解答</option><option value="problems">問題のみ</option><option value="answers">解答のみ</option></select></div>
@@ -649,6 +649,7 @@ function setCount(v) {
 const FIELDS = ["title", "count", "output", "order", "termsN"];
 const CHECKS = ["cover", "sections", "ordered", "terms", "guide"];
 const saved = store.get("settings", {});
+if (saved.title === "計算プリント") saved.title = "";  // 前に決まって入っていた名前は消す
 FIELDS.forEach((f) => { if (saved[f] !== undefined) { if (f === "count") setCount(saved[f]); else if (f === "termsN") setTermsN(saved[f]); else $(f).value = saved[f]; } });
 CHECKS.forEach((f) => { if (saved[f] !== undefined) $(f).checked = !!saved[f]; });
 function syncShuffle() { $("termsN").disabled = !$("terms").checked; }
@@ -671,7 +672,7 @@ $("titleClear").addEventListener("click", () => {
   t.dispatchEvent(new Event("input", { bubbles: true }));
 });
 titleX();  // 最初の表示
-// 課題名の候補：押すとその名前が入る。「＋ 追加」で、いまの課題名を候補に足す。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
+// 課題名の候補：押すとその名前が入る。候補はこのブラウザの中だけに保存する（サイトには書きこまない）
 let titlePresets = store.get("titlePresets", ["天晴くん 宿題", "陽翔くん 宿題", "航基くん 宿題", "芽吹くん 宿題"]);  // はじめから入れておく候補（消すこともできる）
 // あとから足した候補は、前から使っている人の候補にも1回だけ足す（消したあとは、また足さない）
 {
@@ -691,11 +692,6 @@ function renderPresets() {
     });
     return b;
   });
-  if (cur && !titlePresets.includes(cur)) {
-    const add = el("button", { type: "button", className: "add", textContent: titlePresets.length ? "＋ 追加" : "＋ いまの課題名を候補に追加" });
-    add.addEventListener("click", () => { titlePresets.push(cur); store.set("titlePresets", titlePresets); renderPresets(); });
-    kids.push(add);
-  }
   box.replaceChildren(...kids);
 }
 $("title").addEventListener("input", renderPresets);
@@ -840,7 +836,7 @@ function setMake(state) {
 }
 
 const BUNDLE = "bundle-ae439ad732.b64.txt";
-const PAGE_V = "da3532a399";  // ページの版（中身が変わるたびに変わる）
+const PAGE_V = "b4fa90fbb1";  // ページの版（中身が変わるたびに変わる）
 // ブラウザに古いページが残っていたら、最新のページに切りかえる（GitHub Pages は数分ページを覚えておくため）
 async function newerPage() {
   try {
@@ -951,7 +947,7 @@ async function make(fresh = true) {
   if (!(count >= 1 && count <= 100)) { done(); setStatus("問題数は 1〜100 で入力してください。", true); return; }
   const termsN = parseInt($("termsN").value, 10);
   if ($("terms").checked && !(termsN >= 1 && termsN <= 100)) { done(); setStatus("用語の問題数は 1〜100 で入力してください。", true); return; }
-  const title = $("title").value.trim() || "計算プリント";
+  const title = $("title").value.trim();
   // 「プリント番号」の欄：呼び出しコードならその種、6けたまでの数（前の番号）ならその数、空欄なら毎回ちがう種
   const seedText = $("seed").value.trim();
   const fromCode = decodeCode(seedText);
@@ -989,7 +985,7 @@ async function make(fresh = true) {
     const bx = py.globals.get("boxes"); try { lastBoxes = JSON.parse(bx()); } catch { lastBoxes = []; } bx.destroy();
     const suffix = { both: "", problems: "_問題", answers: "_解答" }[output];
     const span = list.length ? "_" + list[0].replaceAll("-", "") + (list.length > 1 ? "-" + list[list.length - 1].replaceAll("-", "") : "") : "";
-    lastName = `${title}${suffix}${span}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
+    lastName = `${title || "プリント"}${suffix}${span}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
     await render(lastPdf, fresh);
     if (again) return;  // さらに新しい変更がある
     setStatus("");
